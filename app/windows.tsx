@@ -1,0 +1,415 @@
+import { useState } from "react";
+import {
+  Check,
+  Copy,
+  Shuffle,
+  Swords,
+  Heart,
+  UserRoundPlus,
+  Gamepad2,
+  Users,
+  BookOpen,
+  MousePointer2,
+  Footprints,
+  Zap,
+  Target,
+  Volume2,
+  Sparkles,
+  Tags,
+} from "lucide-react";
+import { KINDS } from "@/lib/battle";
+import type { World, Player } from "@/lib/online";
+import {
+  Sheet,
+  Info,
+  Face,
+  Figure,
+  SymbolArt,
+  people,
+  reward,
+  levels,
+  lv,
+  type Look,
+  type Profile,
+  type Settings,
+} from "./art";
+
+type Exit = { close: () => void };
+const colors = ["#f1bc53", "#6ebc5c", "#47c4cc", "#607ce8", "#b067e2", "#e95881"];
+const names = [
+  "Lior",
+  "Néva",
+  "Erynn",
+  "Hylas",
+  "Cendre",
+  "Elior",
+  "Yuzu",
+  "Orage",
+  "Nox",
+  "Sève",
+  "Kaori",
+  "Nolan",
+  "Alyx",
+  "Rox",
+  "Fougère",
+];
+export function Creator({
+  base,
+  guest,
+  save,
+  close,
+}: Exit & { base: Look; guest: boolean; save: (a: Look) => void }) {
+  const [a, set] = useState({ ...base }),
+    [i, pick] = useState(0);
+  const k = KINDS[a.cls];
+  const name = a.name.trim();
+  return (
+    <Sheet title={guest ? "Second joueur" : "Créer mon personnage"} close={close} style="wide">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name) save({ ...a, name });
+        }}
+      >
+        <div className="build">
+          <div className="showcase">
+            <div className="podium" />
+            <Figure k={a.cls} h={a.hue} />
+            <b>{people[a.cls]}</b>
+          </div>
+          <div className="construct">
+            <label htmlFor="nick">Nom du héros</label>
+            <div className="input">
+              <input
+                id="nick"
+                maxLength={16}
+                required
+                value={a.name}
+                autoComplete="off"
+                onChange={(e) =>
+                  set({ ...a, name: e.target.value.replace(/[^\p{L}\p{M}\p{N} ’'_-]/gu, "") })
+                }
+              />
+              <button
+                type="button"
+                className="circle"
+                aria-label="Nom aléatoire"
+                onClick={() => set({ ...a, name: names[Math.floor(Math.random() * names.length)] })}
+              >
+                <Shuffle size={17} />
+              </button>
+            </div>
+            <h4>Peuple et classe</h4>
+            <div className="classes">
+              {KINDS.slice(0, 6).map((c, j) => (
+                <button
+                  type="button"
+                  key={j}
+                  className={a.cls === j ? "sel" : ""}
+                  aria-label={c.name}
+                  title={c.name + " · " + people[j]}
+                  onClick={() => {
+                    set({ ...a, cls: j });
+                    pick(0);
+                  }}
+                >
+                  <Face k={j} />
+                </button>
+              ))}
+            </div>
+            <div className="subhead">
+              <h3>{k.name}</h3>
+              <span>{k.role}</span>
+              <strong>
+                <Heart size={14} fill="currentColor" />
+                {k.hp}
+              </strong>
+            </div>
+            <p>{k.desc}</p>
+            <h4>Palette</h4>
+            <div className="tints">
+              {colors.map((c, j) => (
+                <button
+                  type="button"
+                  key={j}
+                  style={{ background: c }}
+                  aria-label={j ? "Teinte " + j : "Couleurs originales"}
+                  onClick={() => set({ ...a, hue: 60 * j })}
+                  className={a.hue === 60 * j ? "sel" : ""}
+                >
+                  {a.hue === 60 * j && <Check size={18} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="known">
+          <div>
+            {k.spells.map((s, j) => (
+              <button
+                className={"spell " + (i === j ? "on" : "")}
+                type="button"
+                key={j}
+                onClick={() => pick(j)}
+                aria-label={s.name}
+              >
+                <SymbolArt k={a.cls} i={j} />
+              </button>
+            ))}
+          </div>
+          <div className="summary">
+            <Info s={k.spells[i]} />
+          </div>
+        </div>
+        <footer>
+          <button className="primary" type="submit" disabled={!name}>
+            {guest ? (
+              <>
+                <Swords />
+                Lancer le duel
+              </>
+            ) : (
+              <>
+                <Check size={19} />
+                Valider mon héros
+              </>
+            )}
+          </button>
+        </footer>
+      </form>
+    </Sheet>
+  );
+}
+export function Duel({
+  close,
+  world,
+  online,
+  local,
+  challenge,
+}: Exit & { world: World | null; online: boolean; local: () => void; challenge: (p: Player) => void }) {
+  const [copied, mark] = useState(false),
+    [manual, show] = useState(false);
+  const peers = world?.players ?? [];
+  return (
+    <Sheet title="Défier un joueur" close={close}>
+      <div className="intro">
+        <Users />
+        <h3>Dans la clairière</h3>
+        <span className="count">{online ? peers.length : "Hors ligne"}</span>
+      </div>
+      {!online ? (
+        <p>Connexion au serveur en cours. Tu peux déjà jouer à deux sur cet écran.</p>
+      ) : !peers.length ? (
+        <p>
+          Tu es seul dans la clairière. Un ami qui a accès au site peut te rejoindre en ouvrant le même
+          lien.
+        </p>
+      ) : (
+        <div className="roster">
+          {peers.map((p) => (
+            <div className="row" key={p.id}>
+              <Face k={p.cls} h={p.hue} />
+              <div>
+                <b>{p.name}</b>
+                <small>
+                  {KINDS[p.cls].name} · Niv. {p.level}
+                </small>
+              </div>
+              <button className="primary" disabled={p.busy} onClick={() => challenge(p)}>
+                {p.busy ? "Occupé" : "Défier"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button
+        className="secondary full"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(location.origin + "/");
+            mark(true);
+          } catch {
+            show(true);
+          }
+        }}
+      >
+        {copied ? <Check /> : <Copy size={18} />}
+        {copied ? "Lien copié" : "Copier le lien du jeu"}
+      </button>
+      {manual && (
+        <input
+          aria-label="Lien du jeu"
+          readOnly
+          value={location.origin + "/"}
+          onFocus={(e) => e.target.select()}
+        />
+      )}
+      <p className="note">
+        Le lien ne donne pas accès à un site privé. Tu peux aussi ouvrir un second onglet pour tester le
+        mode en ligne.
+      </p>
+      <div className="intro line">
+        <Gamepad2 />
+        <h3>Sur le même écran</h3>
+      </div>
+      <p>Choisissez vos héros et jouez à tour de rôle, sans limite de temps.</p>
+      <button className="primary full" onClick={local}>
+        <UserRoundPlus size={19} />
+        Créer le second joueur
+      </button>
+    </Sheet>
+  );
+}
+export function Monsters({
+  profile,
+  choice,
+  choose,
+  play,
+  close,
+}: Exit & { profile: Profile; choice: number; choose: (k: number) => void; play: (k: number) => void }) {
+  const k = KINDS[choice];
+  return (
+    <Sheet title="Bestiaire" close={close}>
+      <div className="monsters">
+        {KINDS.slice(6).map((m, i) => (
+          <button
+            className={choice === i + 6 ? "sel" : ""}
+            aria-label={m.name}
+            key={i}
+            onClick={() => choose(i + 6)}
+          >
+            <Figure k={i + 6} />
+            {profile.wins[i] > 0 && <Check />}
+          </button>
+        ))}
+      </div>
+      <div className="subhead">
+        <h3>{k.name}</h3>
+        <span>Niv. {levels[choice - 6]}</span>
+        <strong>
+          <Heart size={15} fill="currentColor" />
+          {k.hp} PV
+        </strong>
+      </div>
+      <p>{k.desc}</p>
+      <div className="previewStats">
+        <span>{k.role}</span>
+        <span>+{reward[choice - 6]} XP</span>
+        <span>
+          {profile.wins[choice - 6]} victoire{profile.wins[choice - 6] > 1 ? "s" : ""}
+        </span>
+      </div>
+      <footer>
+        <button className="primary full" onClick={() => play(choice)}>
+          <Swords />
+          Attaquer {k.name}
+        </button>
+      </footer>
+    </Sheet>
+  );
+}
+export function Grimoire({
+  p,
+  index,
+  pick,
+  close,
+}: Exit & { p: Profile; index: number; pick: (i: number) => void }) {
+  const k = KINDS[p.cls];
+  return (
+    <Sheet title="Grimoire" close={close}>
+      <div className="row">
+        <Face k={p.cls} h={p.hue} />
+        <div>
+          <b>
+            {p.name} · Niv. {lv(p.xp)}
+          </b>
+          <small>
+            {people[p.cls]} · {k.name} · {p.xp % 100} / 100 XP
+          </small>
+        </div>
+      </div>
+      <div className="spellbook">
+        {k.spells.map((s, i) => (
+          <button className={i === index ? "reading" : ""} key={i} onClick={() => pick(i)}>
+            <SymbolArt k={p.cls} i={i} />
+            <div className="summary">
+              <Info s={s} />
+            </div>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+export function Options({
+  prefs,
+  change,
+  close,
+  help,
+}: Exit & { prefs: Settings; change: (p: Settings) => void; help: () => void }) {
+  return (
+    <Sheet title="Réglages" close={close}>
+      {(
+        [
+          ["noise", "Effets sonores", Volume2],
+          ["fx", "Lumière et particules", Sparkles],
+          ["tags", "Noms des monstres", Tags],
+        ] as const
+      ).map(([field, text, Icon]) => (
+        <button
+          key={field}
+          role="switch"
+          aria-checked={prefs[field]}
+          className="switch"
+          onClick={() => change({ ...prefs, [field]: !prefs[field] })}
+        >
+          <Icon />
+          {text}
+          <i />
+        </button>
+      ))}
+      <footer>
+        <button className="secondary full" onClick={help}>
+          <BookOpen size={18} />
+          Comment jouer
+        </button>
+      </footer>
+    </Sheet>
+  );
+}
+export function Help({ close }: Exit) {
+  return (
+    <Sheet title="Guide de Solvane" close={close}>
+      <div className="guide">
+        <p>
+          <MousePointer2 />
+          <b>Explore.</b> Clique au sol ou utilise les flèches et ZQSD. Sur mobile, fais glisser la carte
+          pour regarder autour de toi. Touche ton portrait pour créer ton héros.
+        </p>
+        <p>
+          <Swords />
+          <b>Choisis un combat.</b> Touche un monstre ou défie un joueur. En ligne, chaque tour dure 60
+          secondes. Si le temps est écoulé, le joueur actif perd le duel.
+        </p>
+        <p>
+          <Footprints />
+          <b>Déplace-toi.</b> Chaque case verte coûte 1 PM. Les rochers bloquent le passage et la ligne de
+          vue de la plupart des sorts.
+        </p>
+        <p>
+          <Zap />
+          <b>Lance un sort.</b> Clique sur son icône ou utilise les touches 1 à 5. Vise la cible indiquée ou
+          ton propre héros pour un bonus. Échap annule la sélection.
+        </p>
+        <p>
+          <Target />
+          <b>Remporte le duel.</b> Réduis les PV adverses à zéro. Espace termine ton tour. Tes PA et PM
+          reviennent au tour suivant. Le niveau récompense les victoires sans donner d’avantage en duel.
+        </p>
+      </div>
+      <button className="primary full" onClick={close}>
+        Jouer
+      </button>
+    </Sheet>
+  );
+}
