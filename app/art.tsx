@@ -1,3 +1,4 @@
+import type { Mix } from "@/lib/music";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { KINDS, isHero, spellInfo, type Spell } from "@/lib/battle";
 import { X } from "lucide-react";
@@ -5,7 +6,7 @@ import type { Profile } from "@/lib/adventure";
 export type { Profile } from "@/lib/adventure";
 export { lv, WILD_XP as reward } from "@/lib/adventure";
 export type Look = Pick<Profile, "cls" | "hue" | "name">;
-export type Settings = { tags: boolean; fx: boolean; noise: boolean };
+export type Settings = Mix & { tags: boolean; fx: boolean; noise: boolean };
 export const people = [
   "Elfe des bois",
   "Humain des cimes",

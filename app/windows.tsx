@@ -1,3 +1,4 @@
+import { toggleMix, type Playback } from "@/lib/music";
 import { beasts, xpWild, drop, flora } from "@/lib/vale";
 import { ranks } from "./world";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import {
   Zap,
   Target,
   Volume2,
+  Music2,
   Sparkles,
   Tags,
 } from "lucide-react";
@@ -354,13 +356,48 @@ export function Grimoire({
   );
 }
 export function Options({
+  audio,
   prefs,
   change,
   close,
   help,
-}: Exit & { prefs: Settings; change: (p: Settings) => void; help: () => void }) {
+}: Exit & { audio: Playback; prefs: Settings; change: (p: Settings) => void; help: () => void }) {
   return (
     <Sheet title="Réglages" close={close}>
+      <div className="songBox">
+        <button
+          className="switch"
+          role="switch"
+          aria-label="Musique"
+          aria-checked={prefs.music}
+          onClick={() => change(toggleMix(prefs))}
+        >
+          <Music2 />
+          <span>
+            Musique<small>Le Moulin d’Ambre</small>
+          </span>
+          <i />
+        </button>
+        <label className="songVolume">
+          Volume
+          <input
+            aria-label="Volume de la musique"
+            min="0"
+            max="100"
+            step="1"
+            type="range"
+            value={prefs.volume}
+            onChange={(e) => {
+              const volume = Number(e.currentTarget.value);
+              change({ ...prefs, volume, music: volume > 0 });
+            }}
+          />
+          <output>{prefs.volume} %</output>
+        </label>
+        {audio === "error" && (
+          <small role="alert">Musique indisponible. Coupe-la puis réactive-la pour réessayer.</small>
+        )}
+      </div>
       {(
         [
           ["noise", "Effets sonores", Volume2],

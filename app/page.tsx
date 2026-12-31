@@ -7,8 +7,6 @@ import {
   Users,
   Heart,
   Pencil,
-  Volume2,
-  VolumeX,
   Settings,
   BookOpenText,
   PawPrint,
@@ -49,8 +47,11 @@ import {
 } from "@/lib/adventure";
 import "./v2.css";
 import "./val.css";
+import "./score.css";
+import { readMix, toggleMix } from "@/lib/music";
+import { useScore, MusicButton } from "./score";
 const base: Profile = loadProfile(null);
-const initial: Prefs = { noise: false, fx: true, tags: true };
+const initial: Prefs = { noise: false, fx: true, tags: true, ...readMix({}) };
 const guest: Look = { cls: 0, hue: 0, name: "Lyria" };
 const localKey = "solvane-hero-v3";
 const where = "solvane-val-position";
@@ -105,6 +106,8 @@ export default function Game() {
     invite = world?.invite,
     peers = world?.players ?? [];
   const b = match?.battle ?? offline;
+  const sound = useScore(prefs, !!b, ready);
+  const toggleMusic = () => configure(toggleMix(prefs));
   const sameScreen = !!(offline && isHero(offline.units[1].kind) && !match);
   const side = match ? match.side : sameScreen ? offline!.active : 0;
   const looks = match?.players ?? [profile, second];
@@ -169,7 +172,7 @@ export default function Game() {
   function configure(next: Prefs) {
     settings(next);
     write("solvane-prefs", next);
-    if (next.noise) chime("tap");
+    if (next.noise && !prefs.noise) chime("tap");
   }
   useEffect(() => {
     const p = saved();
@@ -185,9 +188,13 @@ export default function Game() {
       setProfile((prev) => ({ ...other, name: prev.name, hue: prev.hue, cls: prev.cls }));
     };
     window.addEventListener("storage", reconcile);
-    settings(
-      read("solvane-prefs", { ...initial, fx: !matchMedia("(prefers-reduced-motion: reduce)").matches }),
-    );
+    const stored = read<Partial<Prefs>>("solvane-prefs", {});
+    settings({
+      ...initial,
+      fx: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      ...stored,
+      ...readMix(stored),
+    });
     load(true);
     const fs = () => zoom(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", fs);
@@ -484,14 +491,7 @@ export default function Game() {
               <Users />
               <b>{connected ? peers.length + 1 : "–"}</b>
             </button>
-            <button
-              className="circle sound"
-              title={prefs.noise ? "Couper le son" : "Activer le son"}
-              aria-label={prefs.noise ? "Couper le son" : "Activer le son"}
-              onClick={() => configure({ ...prefs, noise: !prefs.noise })}
-            >
-              {prefs.noise ? <Volume2 /> : <VolumeX />}
-            </button>
+            <MusicButton enabled={prefs.music} state={sound} toggle={toggleMusic} />
             <button
               className="circle expand"
               title="Plein écran"
@@ -568,6 +568,7 @@ export default function Game() {
           toast={toast}
         />
       )}
+      {b && <MusicButton enabled={prefs.music} state={sound} toggle={toggleMusic} combat />}
       {notice && (
         <div className="toast" role="status">
           {notice}
@@ -644,7 +645,7 @@ export default function Game() {
         <Grimoire p={profile} index={book} pick={readAt} close={close} />
       )}
       {panel === "options" && (
-        <Options prefs={prefs} close={close} change={configure} help={() => open("help")} />
+        <Options audio={sound} prefs={prefs} close={close} change={configure} help={() => open("help")} />
       )}
       {panel === "help" && <Help close={close} />}
       {invite && !b && (

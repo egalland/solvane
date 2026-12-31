@@ -22,6 +22,12 @@ Solvane est un jeu tactique isométrique en français, jouable à la souris, au 
 | Drakéide | Brasail | Sacrifier des PV pour renforcer une frappe |
 | Ailée | Alizée | Combattre à deux cases, pousser contre un obstacle |
 
+## Musique
+
+**Le Moulin d’Ambre** est une pièce instrumentale originale créée avec Sound pour Solvane. La boucle de 76,67 secondes mêle cordes pincées et bois. Le jeu charge le fichier local `public/moulin.mp3` à la première interaction, avec un volume initial de 50 %. La note de musique permet de couper ou de reprendre le morceau sur la carte et en combat.
+
+Dans **Réglages**, ajuste le volume musical indépendamment des effets sonores. Le jeu mémorise ces choix dans le navigateur. La musique s’atténue en combat, retrouve son niveau en exploration et se met en pause quand l’onglet est masqué. Elle reprend au même endroit à son retour.
+
 ## Explorer le Val
 
 Clique un personnage, une ressource ou une entrée pour t’en approcher à pied. La carte affiche les chemins et les 22 points d’intérêt. Sélectionne une destination, puis **S’y rendre**. On peut aussi viser un endroit libre, marcher au clavier et interrompre le trajet avec Échap. Les empreintes près du journal conduisent au prochain objectif.
@@ -67,11 +73,11 @@ npm run dev
 Ouvrir l’adresse indiquée par le serveur. Deux onglets permettent de tester un défi, y compris le rechargement du duel dans le même onglet. Pour essayer la version compilée, lancer `npm start` après la compilation et l’initialisation locale de D1.
 
 ```sh
-node --test tests/battle.test.ts tests/adventure.test.ts tests/online.test.mjs tests/val.test.ts tests/wild.test.ts
+node --test tests/battle.test.ts tests/adventure.test.ts tests/online.test.mjs tests/val.test.ts tests/wild.test.ts tests/music.test.ts
 node node_modules/typescript/bin/tsc --noEmit
 ```
 
-Les 37 tests couvrent les itinéraires, les six quêtes, la fabrication, les trois nouveaux monstres, les sorts, les collisions, la progression, les sauvegardes, les récompenses, les invitations concurrentes, les délais et la reprise de duels. Les tests réseau exécutent le client et le gestionnaire HTTP avec le schéma SQL dans une base en mémoire.
+Les 41 tests couvrent la lecture musicale, les itinéraires, les six quêtes, la fabrication, les trois nouveaux monstres, les sorts, les collisions, la progression, les sauvegardes, les récompenses, les invitations concurrentes, les délais et la reprise de duels. Les tests réseau exécutent le client et le gestionnaire HTTP avec le schéma SQL dans une base en mémoire.
 
 Le [rapport d’équilibrage](BALANCE.md) décrit les commandes, les résultats et les limites de 4 905 simulations de référence, 468 essais des nouveaux monstres et 108 combats de campagne. Dans les 1 152 duels de contrôle entre IA, le premier joueur gagne 49,22 % des rencontres. Les résultats varient selon les classes et la carte.
 
