@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readMix, toggleMix, MusicPlayer, type Playback } from "../lib/music.ts";
+import { readMix, toggleMix, MusicPlayer, tracks, type Playback } from "../lib/music.ts";
 
 test("Les préférences antérieures conservent leurs effets et la musique possède son propre volume", () => {
   const old = { noise: false, tags: true };
@@ -27,6 +27,7 @@ async function audioTest(
     fetch = globalThis.fetch;
   let broken = false;
   class Clock {
+    currentTime = 2;
     get state() {
       return stats.state;
     }
@@ -44,6 +45,14 @@ async function audioTest(
         connect() {},
         disconnect() {},
         gain: {
+          value: 0,
+          cancelScheduledValues() {},
+          setValueAtTime(v: number) {
+            this.value = v;
+          },
+          linearRampToValueAtTime(v: number) {
+            this.value = v;
+          },
           setTargetAtTime(v: number) {
             stats.level = v;
           },
@@ -51,7 +60,7 @@ async function audioTest(
       };
     }
     async decodeAudioData() {
-      return {};
+      return { duration: 60 };
     }
     createBufferSource() {
       return {
@@ -70,7 +79,7 @@ async function audioTest(
   try {
     Object.defineProperty(globalThis, "AudioContext", { configurable: true, value: Clock });
     globalThis.fetch = async (url) => {
-      assert.equal(url, "/moulin.mp3");
+      assert.ok(tracks.some((t) => t.file === url));
       stats.fetch++;
       if (broken) {
         broken = false;
@@ -94,10 +103,10 @@ async function audioTest(
   }
 }
 
-test("Un seul décodage et une seule boucle, niveau atténué en combat et reprise au retour", () =>
+test("Le duel possède sa propre piste et reprend le thème précédent en cache", () =>
   audioTest(async ({ p, stats }) => {
     const mix = { music: true, volume: 40 };
-    p.update(mix, false);
+    p.update(mix, 0);
     assert.equal(stats.fetch, 0);
     p.interact();
     p.interact();
@@ -106,35 +115,36 @@ test("Un seul décodage et une seule boucle, niveau atténué en combat et repri
     assert.equal(stats.starts, 1);
     assert.equal(stats.loop, true);
     assert.equal(stats.level, 0.4);
-    p.update(mix, true);
-    assert.equal(stats.level, 0.4 * 0.48);
+    p.update(mix, 4);
+    await tick();
+    assert.equal(stats.starts, 2);
     p.show(false);
     assert.equal(stats.state, "suspended");
     p.show(true);
-    p.update(mix, false);
+    p.update(mix, 0);
     assert.equal(stats.level, 0.4);
     assert.equal(stats.state, "running");
-    p.update(toggleMix(mix), false);
+    p.update(toggleMix(mix), 0);
     p.interact();
     assert.equal(stats.state, "suspended");
-    p.update(mix, false);
-    assert.equal(stats.starts, 1);
-    assert.equal(stats.fetch, 1);
+    p.update(mix, 0);
+    assert.equal(stats.starts, 3);
+    assert.equal(stats.fetch, 2);
   }));
 
 test("Couper la musique avant la fin du chargement ne provoque aucune lecture audible", () =>
   audioTest(async ({ p, stats, log }) => {
     const mix = { music: true, volume: 30 };
-    p.update(toggleMix(mix), false);
+    p.update(toggleMix(mix), 0);
     p.interact();
     assert.equal(stats.fetch, 0);
-    p.update(mix, false);
-    p.update(toggleMix(mix), false);
+    p.update(mix, 0);
+    p.update(toggleMix(mix), 0);
     await tick();
     assert.equal(log.at(-1), "paused");
     assert.equal(stats.state, "suspended");
-    assert.equal(stats.level, 0);
-    p.update(mix, false);
+    assert.equal(stats.starts, 0);
+    p.update(mix, 0);
     assert.equal(stats.level, 0.3);
   }));
 
@@ -142,7 +152,7 @@ test("La musique échouée peut être relancée depuis les réglages sans boucle
   audioTest(async ({ p, stats, log, fail }) => {
     const mix = { music: true, volume: 45 };
     fail();
-    p.update(mix, false);
+    p.update(mix, 0);
     p.interact();
     await tick();
     assert.equal(log.at(-1), "error");
@@ -151,10 +161,52 @@ test("La musique échouée peut être relancée depuis les réglages sans boucle
     p.show(true);
     await tick();
     assert.equal(stats.fetch, 1);
-    p.update(toggleMix(mix), false);
-    p.update(mix, false);
+    p.update(toggleMix(mix), 0);
+    p.update(mix, 0);
     await tick();
     assert.equal(stats.fetch, 2);
     assert.equal(stats.starts, 1);
     assert.equal(log.at(-1), "playing");
+  }));
+test("Annulation d’une traversée trop rapide et absence de doublons", () =>
+  audioTest(async ({ p, stats, log }) => {
+    const mix = { music: true, volume: 57 };
+    p.update(mix, 1);
+    p.interact();
+    await tick();
+    p.update(mix, 2);
+    p.update(mix, 3);
+    p.update(mix, 3);
+    await tick();
+    assert.equal(stats.starts, 2);
+    assert.equal(stats.fetch, 3);
+    p.show(false);
+    p.update(mix, 4);
+    await tick();
+    assert.equal(stats.starts, 2);
+    p.show(true);
+    await tick();
+    assert.equal(stats.starts, 3);
+    p.update(mix, 3);
+    await tick();
+    assert.equal(stats.starts, 4);
+    assert.equal(stats.fetch, 4);
+    assert.equal(log.at(-1), "playing");
+  }));
+test("Le thème sortant reste audible si le nouveau fichier est indisponible", () =>
+  audioTest(async ({ p, stats, log, fail }) => {
+    const mix = { music: true, volume: 41 };
+    p.update(mix, 0);
+    p.interact();
+    await tick();
+    fail();
+    p.update(mix, 3);
+    await tick();
+    assert.equal(log.at(-1), "error");
+    assert.equal(stats.starts, 1);
+    assert.equal(stats.state, "running");
+    p.update(mix, 0);
+    await tick();
+    assert.equal(log.at(-1), "playing");
+    assert.equal(stats.fetch, 2);
   }));

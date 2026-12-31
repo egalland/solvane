@@ -1,0 +1,69 @@
+.arena .board .piece {
+  transition: none;
+  --facing: 1;
+}
+.arena .board .piece.red {
+  --facing: -1;
+}
+.arena .actorFacing {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--facing));
+}
+.arena .actorFacing.naturalLeft {
+  scale: -1 1;
+}
+.arena .board .piece.red .combatant .actorFacing .sprite {
+  transform: none;
+}
+.arena .spellAim,
+.arena .spellCanvas {
+  pointer-events: none;
+  position: absolute;
+  overflow: visible;
+  width: 100%;
+  left: 0;
+  top: 0;
+  height: 100%;
+  z-index: 31;
+}
+.arena .spellCanvas {
+  top: -32.323232%;
+  height: 150.505051%;
+  z-index: 34;
+}
+.spellAim .bearing {
+  stroke-dasharray: 4 9;
+  stroke-linecap: round;
+  animation: spellSight 900ms linear infinite;
+}
+.spellAim .aimHalo {
+  animation: spellFocus 1.1s ease-in-out infinite alternate;
+}
+@keyframes spellSight {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+@keyframes spellFocus {
+  to {
+    transform: scale(0.89);
+  }
+}
+.reduced .arena .spellCanvas {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena .spellCanvas {
+    display: none;
+  }
+  .arena .spellAim *,
+  .arena .piece,
+  .arena .piece * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .arena .piece .damage {
+    display: none;
+  }
+}

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Music2, VolumeX } from "lucide-react";
-import { MusicPlayer, type Playback, type Mix } from "@/lib/music";
+import type { Settings } from "./art";
+import { configureEffects, closeEffects, showEffects, unlockEffects } from "./effects";
+import { MusicPlayer, tracks, type Playback } from "@/lib/music";
 
-export function useScore(prefs: Mix, combat: boolean, ready: boolean) {
+export function useScore(prefs: Settings, track: number, ready: boolean) {
   const [state, publish] = useState<Playback>("idle");
   const player = useRef<MusicPlayer | null>(null);
   useEffect(() => {
@@ -11,12 +13,15 @@ export function useScore(prefs: Mix, combat: boolean, ready: boolean) {
     player.current = p;
     function input() {
       p.interact();
+      unlockEffects();
     }
     function visible() {
       p.show(!document.hidden);
+      showEffects(!document.hidden);
     }
     function hide() {
       p.show(false);
+      showEffects(false);
     }
     visible();
     window.addEventListener("pointerdown", input, true);
@@ -33,12 +38,16 @@ export function useScore(prefs: Mix, combat: boolean, ready: boolean) {
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", visible);
       p.dispose();
+      closeEffects();
       player.current = null;
     };
   }, [ready]);
   useEffect(() => {
-    player.current?.update({ music: prefs.music, volume: prefs.volume }, combat);
-  }, [ready, prefs.music, prefs.volume, combat]);
+    player.current?.update({ music: prefs.music, volume: prefs.volume }, track);
+  }, [ready, prefs.music, prefs.volume, track]);
+  useEffect(() => {
+    if (ready) configureEffects(prefs.noise, prefs.effectsVolume);
+  }, [prefs.noise, prefs.effectsVolume, ready]);
   return state;
 }
 export function MusicButton({
@@ -46,17 +55,20 @@ export function MusicButton({
   state,
   toggle,
   combat = false,
+  track,
 }: {
   enabled: boolean;
   state: Playback;
   toggle: () => void;
   combat?: boolean;
+  track: number;
 }) {
   const label = enabled ? "Couper la musique" : "Activer la musique";
   return (
     <button
       className={"circle melody " + (combat ? "fightTune" : "sound")}
-      title={label + " · Le Moulin d’Ambre"}
+      title={label + " · " + tracks[track].title}
+      data-track={track}
       aria-label={label}
       aria-pressed={enabled}
       data-playback={state}

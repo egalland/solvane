@@ -35,7 +35,9 @@ import {
   bottles,
   type Spot,
 } from "@/lib/vale";
-import { Figure, Sheet, vars, chime, type Settings, type Profile } from "./art";
+import { Figure, Sheet, vars, type Settings, type Profile } from "./art";
+import { soundFoot } from "./effects";
+import { EmoteButton, EmoteBubble, useEmotes } from "./emotes";
 export const origin = home;
 export const nodes = [Flower2, Gem, Flame];
 export const ranks = [1, 3, 5, 8, 4, 8, 12];
@@ -68,6 +70,7 @@ const Weather = memo(function Weather({ region }: { region: number }) {
 
 export type Guide = React.MutableRefObject<((to: Spot | Pos) => void) | null>;
 type Props = {
+  onRegion: (id: number) => void;
   profile: Profile;
   settings: Settings;
   paused: boolean;
@@ -84,6 +87,7 @@ function iconOf(t: Spot) {
   return t.type === "gate" ? Castle : ScrollText;
 }
 export function Glade({
+  onRegion,
   profile,
   settings,
   paused,
@@ -98,8 +102,10 @@ export function Glade({
   const [size, resize] = useState([1366, 768]),
     [loc, set] = useState(position.current),
     [face, turn] = useState(false),
-    [walking, step] = useState(false);
+    [walking, step] = useState(false),
+    [fast, run] = useState(false);
   const [goal, mark] = useState<Pos | null>(null);
+  const { reactions, react } = useEmotes(players, paused);
   const path = useRef<Pos[]>([]),
     target = useRef<Spot | null>(null),
     keys = useRef(new Set<string>());
@@ -111,6 +117,10 @@ export function Glade({
   const region = zone(loc),
     offsetX = inside(0, w - size[0], loc.x * scale - size[0] * 0.5),
     offsetY = inside(0, h - size[1], loc.y * scale - size[1] * 0.54);
+  useEffect(() => {
+    const timer = window.setTimeout(() => onRegion(region), 230);
+    return () => clearTimeout(timer);
+  }, [region, onRegion]);
   const mapPt = (x: number, y: number) => ({ x: (x + offsetX) / scale, y: (y + offsetY) / scale });
   const j = profile.journal,
     track = j.track,
@@ -120,7 +130,6 @@ export function Glade({
     path.current = trail(position.current, dest);
     target.current = s;
     mark(path.current.at(-1) ?? null);
-    if (settings.noise) chime("move");
   }
   guide.current = go;
   useEffect(() => {
@@ -148,7 +157,8 @@ export function Glade({
     let last = performance.now(),
       frame = 0,
       moving = false,
-      lastPersist = 0;
+      lastPersist = 0,
+      lastFoot = -999;
     const stop = () => keys.current.clear();
     const down = (e: KeyboardEvent) => {
       const s = e.key.toLowerCase();
@@ -235,7 +245,20 @@ export function Glade({
         }
       }
       if (Math.abs(dx) > 0.01) turn(dx < 0);
+      if (next.x === prev.x && next.y === prev.y) {
+        if (moving) {
+          step(false);
+          moving = false;
+        }
+        return;
+      }
+      const brisk = !!goal && dist(prev, goal) > 180;
       if (!moving) step(true);
+      run(brisk);
+      if (time - lastFoot >= (brisk ? 155 : 216)) {
+        soundFoot(zone(next));
+        lastFoot = time;
+      }
       moving = true;
       position.current = next;
       set(next);
@@ -349,34 +372,54 @@ export function Glade({
           <button
             key={p.id}
             className="pawn peer"
+            onTransitionRun={(e) => {
+              if (e.target !== e.currentTarget) return;
+              const node = e.currentTarget;
+              node.classList.add("walking");
+              if (e.propertyName === "left") {
+                const current = parseFloat(getComputedStyle(node).left);
+                node.classList.toggle("flipped", current > p.x * scale);
+              }
+            }}
+            onTransitionEnd={(e) => {
+              if (e.target === e.currentTarget) e.currentTarget.classList.remove("walking");
+            }}
             style={{ ...at(p), zIndex: 1 + Math.round(p.y / 8) }}
             onClick={() => invite(p)}
           >
             <span className="shade" />
             <span className="feet" />
             <span className="model">
-              <Figure k={p.cls} h={p.hue} />
+              <Figure motion k={p.cls} h={p.hue} />
             </span>
             <span className="tag">
               {p.name}
               <small>{p.busy ? "Occupé" : "Niv. " + p.level}</small>
             </span>
+            <EmoteBubble event={reactions[p.id]} name={p.name} />
           </button>
         ))}
         <div
-          className={"pawn hero " + (walking ? "walking " : "") + (face ? "flipped" : "")}
-          style={{ ...at(loc), zIndex: Math.round(loc.y / 8) }}
+          className={
+            "pawn hero " + (walking ? (fast ? "walking brisk " : "walking ") : "") + (face ? "flipped" : "")
+          }
+          style={{
+            ...at(loc),
+            ...vars({ "--dust": ["#f8eab9", "#9ee8d0", "#f3feff", "#ffac55"][region] }),
+            zIndex: Math.round(loc.y / 8),
+          }}
         >
           <span className="shade" />
           <span className="aura" />
           <span className="feet" />
           <span className="model">
-            <Figure k={profile.cls} h={profile.hue} />
+            <Figure motion k={profile.cls} h={profile.hue} />
           </span>
           <span className="tag">
             <Crown size={15} fill="currentColor" />
             {profile.name}
           </span>
+          <EmoteBubble event={reactions.self} name={profile.name} />
         </div>
       </div>
       {settings.fx && <Weather region={region} key={region} />}
@@ -454,6 +497,7 @@ export function Glade({
       <button className="openAtlas circle" aria-label="Ouvrir la carte" onClick={() => open("atlas")}>
         <MapIcon />
       </button>
+      <EmoteButton paused={paused} react={react} />
     </>
   );
 }

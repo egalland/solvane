@@ -30,7 +30,7 @@ import {
 import { Creator, Options, Help, Duel, Monsters, Grimoire } from "./windows";
 import { Glade, origin, Atlas, type Guide } from "./world";
 import { Journal, Dialogue, Stock } from "./quests";
-import { land, xy, beasts, change, spend, drop, flora, type Spot, type Change } from "@/lib/vale";
+import { land, zone, xy, beasts, change, spend, drop, flora, type Spot, type Change } from "@/lib/vale";
 import type { Pos } from "@/lib/battle";
 import { Arena } from "./arena";
 import { Bag, Dungeons, VictoryLoot, type RoomId } from "./voyage";
@@ -48,10 +48,11 @@ import {
 import "./v2.css";
 import "./val.css";
 import "./score.css";
-import { readMix, toggleMix } from "@/lib/music";
+import { configureEffects, soundMob } from "./effects";
+import { readMix, toggleMix, combatTrack } from "@/lib/music";
 import { useScore, MusicButton } from "./score";
 const base: Profile = loadProfile(null);
-const initial: Prefs = { noise: false, fx: true, tags: true, ...readMix({}) };
+const initial: Prefs = { noise: true, effectsVolume: 55, fx: true, tags: true, ...readMix({}) };
 const guest: Look = { cls: 0, hue: 0, name: "Lyria" };
 const localKey = "solvane-hero-v3";
 const where = "solvane-val-position";
@@ -106,7 +107,9 @@ export default function Game() {
     invite = world?.invite,
     peers = world?.players ?? [];
   const b = match?.battle ?? offline;
-  const sound = useScore(prefs, !!b, ready);
+  const [region, visitRegion] = useState(0);
+  const track = b ? combatTrack : region;
+  const sound = useScore(prefs, track, ready);
   const toggleMusic = () => configure(toggleMix(prefs));
   const sameScreen = !!(offline && isHero(offline.units[1].kind) && !match);
   const side = match ? match.side : sameScreen ? offline!.active : 0;
@@ -171,6 +174,7 @@ export default function Game() {
   }
   function configure(next: Prefs) {
     settings(next);
+    configureEffects(next.noise, next.effectsVolume);
     write("solvane-prefs", next);
     if (next.noise && !prefs.noise) chime("tap");
   }
@@ -179,6 +183,7 @@ export default function Game() {
     const loc = read(where, origin);
     if (loc && Number.isFinite(loc.x) && Number.isFinite(loc.y) && land(loc))
       position.current = { x: loc.x, y: loc.y };
+    visitRegion(zone(position.current));
     setProfile(p);
     if (!read(localKey, null)) write(localKey, p);
     bookAt(p.clears[1] > 0 ? 2 : p.clears[0] > 0 ? 1 : 0);
@@ -194,6 +199,8 @@ export default function Game() {
       fx: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       ...stored,
       ...readMix(stored),
+      effectsVolume:
+        typeof stored.effectsVolume === "number" ? Math.max(0, Math.min(100, stored.effectsVolume)) : 55,
     });
     load(true);
     const fs = () => zoom(Boolean(document.fullscreenElement));
@@ -311,12 +318,14 @@ export default function Game() {
     guestLook({ name: battle.units[1].name, cls: battle.units[1].kind, hue: 0 });
     newRound((i) => i + 1);
     fight(battle);
+    soundMob(battle.units[1].kind);
   }
   function start(other: Look) {
     if (!resumed.current) return toast("Vérification du dernier duel…");
     if (invite || match || busy) return;
     close();
     guestLook(other);
+    soundMob(other.cls);
     const p = latest();
     if (!isHero(other.cls) && p.journal.drink >= 0) assign(spend(p));
     setRoom(null);
@@ -378,10 +387,13 @@ export default function Game() {
         }
       } else give(null);
     }
-    const t = setTimeout(() => {
-      display(true);
-      if (prefs.noise) chime(won || sameScreen ? "win" : "hit");
-    }, 620);
+    const t = setTimeout(
+      () => {
+        display(true);
+        if (prefs.noise) chime(won || sameScreen ? "win" : "hit");
+      },
+      prefs.fx ? 940 : 480,
+    );
     return () => clearTimeout(t);
   }, [win, mode]);
   useEffect(() => {
@@ -435,6 +447,7 @@ export default function Game() {
         <>
           {ready && (
             <Glade
+              onRegion={visitRegion}
               profile={profile}
               settings={prefs}
               paused={!!panel || !!invite}
@@ -491,7 +504,7 @@ export default function Game() {
               <Users />
               <b>{connected ? peers.length + 1 : "–"}</b>
             </button>
-            <MusicButton enabled={prefs.music} state={sound} toggle={toggleMusic} />
+            <MusicButton enabled={prefs.music} state={sound} toggle={toggleMusic} track={track} />
             <button
               className="circle expand"
               title="Plein écran"
@@ -568,7 +581,7 @@ export default function Game() {
           toast={toast}
         />
       )}
-      {b && <MusicButton enabled={prefs.music} state={sound} toggle={toggleMusic} combat />}
+      {b && <MusicButton enabled={prefs.music} state={sound} toggle={toggleMusic} track={track} combat />}
       {notice && (
         <div className="toast" role="status">
           {notice}
@@ -645,7 +658,14 @@ export default function Game() {
         <Grimoire p={profile} index={book} pick={readAt} close={close} />
       )}
       {panel === "options" && (
-        <Options audio={sound} prefs={prefs} close={close} change={configure} help={() => open("help")} />
+        <Options
+          track={track}
+          audio={sound}
+          prefs={prefs}
+          close={close}
+          change={configure}
+          help={() => open("help")}
+        />
       )}
       {panel === "help" && <Help close={close} />}
       {invite && !b && (

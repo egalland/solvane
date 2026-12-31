@@ -1,12 +1,13 @@
 import { env } from "cloudflare:workers";
 import { act, createBattle, isHero, type Action, type Battle } from "@/lib/battle";
-import type { Command, Me, Player, World } from "@/lib/online";
+import type { Command, Emote, Me, Player, World } from "@/lib/online";
 
 const TURN = 60_000,
   INVITATION = 30_000,
   REMEMBER = 180_000;
 const ONLINE = 20_000,
   HEARTBEAT = 6_000,
+  EMOTE_TTL = 4_200,
   COOLDOWN = 3_000;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const bad = "Requête incorrecte.";
@@ -72,9 +73,32 @@ type Duel = {
 type State = { players: [Player, Player]; battle: Battle | null };
 type Presence = { id: string; avatar: string; occupied: number };
 
-async function play(db: D1Database, id: string, me: Me, cmd: Command, v2: boolean): Promise<World> {
+async function play(
+  db: D1Database,
+  id: string,
+  me: Me,
+  cmd: Command,
+  v2: boolean,
+  event?: Pick<Emote, "id" | "nonce">,
+): Promise<World> {
   const now = Date.now(),
     active = now - ONLINE;
+  let emote: Emote | undefined;
+  if (event !== undefined) {
+    ensure(
+      v2 &&
+        cmd.type === "poll" &&
+        !me.busy &&
+        event &&
+        typeof event === "object" &&
+        !Array.isArray(event) &&
+        Object.keys(event).length === 2 &&
+        integer(event.id, 5) &&
+        typeof event.nonce === "string" &&
+        uuid.test(event.nonce),
+    );
+    emote = { id: event.id, nonce: event.nonce, expires: now + EMOTE_TTL };
+  }
   const sql = (statement: string, ...args: (string | number)[]) => db.prepare(statement).bind(...args);
   const roster = sql(
     `
@@ -87,14 +111,24 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command, v2: boolea
     id,
   );
   const current = sql(`SELECT * FROM duels WHERE (a=? OR b=?) AND expires>? LIMIT 1`, id, id, now);
+  // Conserver la réaction pendant les déplacements sans renouveler son échéance.
+  // Un même nonce reçu deux fois ne relance ni l’animation ni le son.
   const queries = [
     sql(
       `INSERT INTO presence (id,avatar,busy,seen) VALUES (?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET avatar=excluded.avatar,busy=excluded.busy,seen=excluded.seen
-      WHERE presence.seen<=? OR presence.avatar<>excluded.avatar`,
+      ON CONFLICT(id) DO UPDATE SET avatar=CASE
+        WHEN NOT excluded.busy AND json_extract(presence.avatar,'$.emote.expires')>?
+          AND (json_type(excluded.avatar,'$.emote') IS NULL OR
+            json_extract(presence.avatar,'$.emote.nonce')=json_extract(excluded.avatar,'$.emote.nonce'))
+        THEN json_set(excluded.avatar,'$.emote',json_extract(presence.avatar,'$.emote'))
+        ELSE excluded.avatar END,
+      busy=excluded.busy,seen=excluded.seen
+      WHERE presence.seen<=? OR (presence.avatar<>excluded.avatar AND
+        (excluded.busy OR json_remove(presence.avatar,'$.emote')<>excluded.avatar))`,
       id,
-      JSON.stringify(v2 ? { ...me, v2: true } : me),
+      JSON.stringify(v2 ? { ...me, v2: true, emote } : me),
       Number(me.busy),
+      now,
       now,
       now - HEARTBEAT,
     ),
@@ -111,9 +145,18 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command, v2: boolea
   // Un ancien héros reste joignable entre les deux versions. Le drapeau reste en base.
   const players: Player[] = [];
   for (const row of people.results as Presence[]) {
-    const { v2: otherV2 = false, ...peer } = JSON.parse(row.avatar) as Me & { v2?: boolean };
+    const {
+      v2: otherV2 = false,
+      emote,
+      ...peer
+    } = JSON.parse(row.avatar) as Me & {
+      v2?: boolean;
+      emote?: Emote;
+    };
     if (v2 !== otherV2 && (me.cls > 5 || peer.cls > 5)) continue;
-    players.push({ ...peer, id: row.id, busy: !!row.occupied });
+    const player: Player = { ...peer, id: row.id, busy: !!row.occupied };
+    if (v2 && !player.busy && emote && emote.expires > now) player.emote = emote;
+    players.push(player);
   }
   const result: World = { now, id, players, invite: null, match: null };
   let duel: Duel | undefined = rows.results[0] as Duel | undefined;
@@ -122,6 +165,7 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command, v2: boolea
     ensure(!me.busy && !duel, "Tu es déjà occupé.");
     const other = players.find((p) => p.id === cmd.target);
     ensure(other && !other.busy, "Cet adversaire est indisponible.");
+    delete other.emote;
     const state: State = { players: [{ id, ...me }, other], battle: null };
     const deadline = now + INVITATION;
     const uid = crypto.randomUUID();
@@ -265,7 +309,7 @@ export async function POST(request: Request) {
     const id = await visitor(request, data.token);
     if (!env.DB) return reply({ error: "Mode en ligne indisponible." }, 503);
     const v2 = request.headers.get("x-solvane-version") === "2";
-    return reply(await play(env.DB, id, avatar(data.me), data.command, v2));
+    return reply(await play(env.DB, id, avatar(data.me), data.command, v2, data.emote));
   } catch (e) {
     if (e instanceof GameError) return reply({ error: e.message }, 400);
     if (e instanceof SyntaxError) return reply({ error: bad }, 400);

@@ -335,12 +335,6 @@ img.sprite {
   color: #76e6f4;
   border-color: #63dced;
 }
-.walking .model {
-  animation: hop 0.32s ease-in-out infinite;
-}
-.walking .shade {
-  animation: weight 0.32s ease-in-out infinite;
-}
 .beast1 .model {
   animation: float 3s ease-in-out infinite;
 }
@@ -355,23 +349,6 @@ img.sprite {
   50% {
     translate: 0 -1.6%;
     rotate: 1.15deg;
-  }
-}
-@keyframes hop {
-  0%,
-  100% {
-    translate: 0 0;
-    rotate: -4deg;
-  }
-  45% {
-    translate: 0 -8%;
-    rotate: 3deg;
-  }
-}
-@keyframes weight {
-  50% {
-    scale: 0.78;
-    opacity: 0.38;
   }
 }
 @keyframes float {
@@ -893,8 +870,7 @@ main.reduced * {
   animation: none !important;
   transition: none !important;
 }
-.reduced .damage,
-.reduced .magic {
+.reduced .damage {
   display: none;
 }
 
@@ -1537,9 +1513,7 @@ li:first-child {
 .disc,
 .combatant,
 .life,
-.damage,
-.orb,
-.splash {
+.damage {
   position: absolute;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -1605,56 +1579,6 @@ li:first-child {
 }
 .damage.heal {
   color: #a1ffc0;
-}
-.magic {
-  position: absolute;
-  inset: 0;
-  z-index: 35;
-  pointer-events: none;
-}
-.orb,
-.splash {
-  background: white;
-  border-radius: 50%;
-  width: 2cqw;
-  aspect-ratio: 1;
-  box-shadow:
-    0 0 7px 3px white,
-    0 0 14px 8px var(--spell),
-    0 0 28px 14px var(--spell);
-  animation: projectile 0.29s ease-in both;
-}
-.splash {
-  background: none;
-  border: 4px solid white;
-  animation: hit 0.38s 0.22s ease-out both;
-}
-@keyframes projectile {
-  0% {
-    translate: var(--srcX) calc(var(--srcY) - 4cqw);
-    opacity: 0.25;
-  }
-  65% {
-    opacity: 1;
-  }
-  100% {
-    translate: 0 -4cqw;
-    opacity: 0;
-  }
-}
-@keyframes hit {
-  0% {
-    translate: 0 -4cqw;
-    opacity: 0;
-  }
-  18% {
-    opacity: 1;
-  }
-  100% {
-    translate: 0 -4cqw;
-    transform: translate(-50%, -50%) scale(6);
-    opacity: 0;
-  }
 }
 @keyframes damage {
   0% {

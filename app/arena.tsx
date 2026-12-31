@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   KINDS,
   spellInfo,
+  isHero,
   moves,
   targets,
   path,
@@ -11,8 +12,10 @@ import {
   type Pos,
   type Action,
 } from "@/lib/battle";
-import { Countdown, SpellBar, Info, Face, Figure, vars, chime, type Look } from "./art";
+import { Countdown, SpellBar, Info, Face, Figure, type Look } from "./art";
 import { Flag, Shield, ScrollText, Footprints, Zap, Hourglass, Heart } from "lucide-react";
+import { Aim, ImpactFx, playAction, type Cue } from "./spellfx";
+
 const points = Array.from({ length: 81 }, (_, i) => ({ x: i % 9, y: Math.floor(i / 9) }));
 const coords = (p: Pos) => [450 + 50 * (p.x - p.y), 27.5 * (1 + p.x + p.y)];
 const place = (p: Pos) => ({ left: coords(p)[0] / 9 + "%", top: coords(p)[1] / 4.95 + "%" });
@@ -64,7 +67,6 @@ type Props = {
   noise: boolean;
   toast: (msg: string) => void;
 };
-type Effect = { id: number; from: Pos; dest: Pos; color: string; gains: number[]; spell: string };
 export function Arena({
   b,
   dungeon,
@@ -82,7 +84,7 @@ export function Arena({
 }: Props) {
   const [chosen, pick] = useState(-1),
     [hover, enter] = useState<Pos | null>(null);
-  const [effect, setEffect] = useState<Effect | null>(null);
+  const [effect, setEffect] = useState<Cue | null>(null);
   const last = useRef(b),
     active = b.units[b.active],
     self = b.units[side],
@@ -147,39 +149,20 @@ export function Arena({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const old = last.current;
     if (old.rev === b.rev) return;
     last.current = b;
     pick(-1);
-    const from = old.units[old.active],
-      now = b.units[old.active];
-    const cast = KINDS[from.kind].spells.find((x) =>
-      b.log[b.log.length - (b.winner === null ? 1 : 2)]?.startsWith(from.name + " lance " + x.name),
-    );
-    if (now.ap === from.ap && !eq(from, now) && b.rev === old.rev + 1) {
-      const stops = path(old, now);
-      const pawn = units.current[old.active];
-      if (pawn && stops.length > 0 && !pawn.closest(".reduced")) {
-        pawn.animate([from, ...stops].map(place), {
-          duration: Math.min(450, stops.length * 125),
-          easing: "ease-in-out",
-        });
-      }
-    }
-    if (now.ap < from.ap && cast) {
-      const dest = b.units[cast.target === "enemy" ? 1 - old.active : old.active];
-      setEffect({
-        id: b.rev,
-        from,
-        dest,
-        color: cast.color,
-        spell: cast.name,
-        gains: b.units.map((u, i) => u.hp - old.units[i].hp),
-      });
-      if (noise) chime(old.active === side ? "cast" : "hit");
-    } else if (!eq(from, now) && noise) chime("move");
-  }, [b, noise, side]);
+    const cue = playAction(old, b, units.current, noise);
+    if (cue || b.rev <= old.rev) setEffect(cue);
+  }, [b, noise]);
+  const aim =
+    s && legal.length
+      ? s.target === "empty"
+        ? legal.find((p) => hover && eq(p, hover))
+        : legal[0]
+      : undefined;
   const msg = s
     ? !legal.length
       ? "Hors de portée · reclique sur le sort pour te déplacer"
@@ -342,6 +325,7 @@ export function Arena({
             );
           })}
         </svg>
+        {s && aim && <Aim from={self} to={aim} spell={s} />}
         {b.units.map((u, i) => (
           <div
             ref={(el) => {
@@ -362,34 +346,26 @@ export function Arena({
               onClick={() => click(u)}
               aria-label={"Cibler " + u.name}
             >
-              <Figure k={u.kind} h={looks[i].hue} />
+              <div className={"actorFacing" + (isHero(u.kind) ? "" : " naturalLeft")}>
+                <Figure motion k={u.kind} h={looks[i].hue} />
+              </div>
               <span className="life">
                 <i style={{ width: (u.hp / u.maxHp) * 100 + "%" }} />
               </span>
             </button>
             {effect && effect.gains[i] !== 0 && (
-              <strong key={effect.id} className={"damage " + (effect.gains[i] > 0 ? "heal" : "")}>
+              <strong
+                key={effect.id}
+                style={{ animationDelay: effect.ms + "ms" }}
+                className={"damage " + (effect.gains[i] > 0 ? "heal" : "")}
+              >
                 {effect.gains[i] > 0 ? "+" : ""}
                 {effect.gains[i]}
               </strong>
             )}
           </div>
         ))}
-        {effect && (
-          <div className="magic" style={vars({ "--spell": effect.color })} key={effect.id}>
-            <i
-              className="orb"
-              style={{
-                ...place(effect.dest),
-                ...vars({
-                  "--srcX": (coords(effect.from)[0] - coords(effect.dest)[0]) / 9 + "cqw",
-                  "--srcY": (coords(effect.from)[1] - coords(effect.dest)[1]) / 9 + "cqw",
-                }),
-              }}
-            />
-            <i className="splash" style={place(effect.dest)} />
-          </div>
-        )}
+        {effect && <ImpactFx key={effect.id} cue={effect} />}
       </div>
       <div className="battle-actions">
         <button

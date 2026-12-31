@@ -1,0 +1,215 @@
+.emoteBar {
+  --diam: 43px;
+  position: absolute;
+  left: calc(var(--g) + clamp(166px, 15vw, 260px) - 25px);
+  bottom: calc(var(--g) + 56px);
+  z-index: 4;
+  display: flex;
+}
+.emoteBar .circle {
+  width: var(--diam);
+  min-width: var(--diam);
+  height: var(--diam);
+}
+.emoteBar .circle[aria-expanded="true"] {
+  color: var(--jade);
+  border-color: var(--jade);
+}
+.emoteMenu {
+  position: absolute;
+  bottom: calc(100% + 13px);
+  left: -90px;
+  display: grid;
+  grid-template-columns: repeat(3, 70px);
+  padding: 8px;
+  border-radius: 20px;
+}
+.emoteMenu button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 64px;
+  border-radius: 12px;
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 750;
+}
+.emoteMenu button:hover,
+.emoteMenu button:focus-visible {
+  background: #ffe49122;
+  color: var(--gold);
+  outline-offset: -2px;
+}
+.emoteMenu svg {
+  width: 35px;
+  height: 35px;
+}
+.emoteBubble {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  bottom: calc(100% + 50px);
+  display: flex;
+  width: clamp(46px, 4.5vw, 66px);
+  aspect-ratio: 1;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--grad);
+  border: 2px solid #ffdc8a;
+  box-shadow:
+    0 0 0 2px #302018,
+    0 5px 12px #17232480;
+  transform-origin: 50% 110%;
+  translate: -50% 0;
+  animation: emoteRise 2.4s both;
+}
+.emoteBubble:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-top: 8px solid #ffdc8a;
+}
+.emoteBubble svg {
+  width: 100%;
+  transform-origin: 50% 75%;
+  animation: emoteWave 0.4s ease-in-out infinite;
+}
+.mood1 svg {
+  animation: emoteLaugh 0.27s ease-in-out infinite;
+}
+.mood2 svg {
+  animation: emoteClap 0.34s ease-in-out infinite;
+}
+.mood3 svg {
+  animation: emoteShake 0.14s linear infinite;
+}
+.mood4 svg {
+  animation: emoteGasp 0.85s ease-in-out infinite;
+}
+.mood5 svg {
+  animation: emoteBeat 0.8s ease-in-out infinite;
+}
+@keyframes emoteRise {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) translateY(12px);
+  }
+  9% {
+    transform: scale(1.13);
+  }
+  15%,
+  82% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.82) translateY(-17px);
+  }
+}
+@keyframes emoteWave {
+  0%,
+  100% {
+    rotate: -9deg;
+  }
+  50% {
+    rotate: 23deg;
+  }
+}
+@keyframes emoteLaugh {
+  50% {
+    transform: translateY(-3px) rotate(7deg);
+  }
+}
+@keyframes emoteClap {
+  50% {
+    transform: scale(0.83, 1.12) rotate(-8deg);
+  }
+}
+@keyframes emoteShake {
+  25% {
+    translate: -1.5px 0;
+  }
+  75% {
+    translate: 1.5px 0;
+  }
+}
+@keyframes emoteGasp {
+  26% {
+    transform: scale(1.05, 1.18);
+  }
+  75% {
+    transform: scale(0.94);
+  }
+}
+@keyframes emoteBeat {
+  18%,
+  43% {
+    scale: 1.16;
+  }
+  31%,
+  57% {
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emoteBubble,
+  .emoteBubble svg {
+    animation: none;
+  }
+}
+@media (max-width: 1050px) {
+  .emoteBar {
+    --diam: 37px;
+    left: calc(var(--g) + 125px);
+    bottom: calc(var(--g) + 48px);
+  }
+  .emoteBar .circle svg {
+    width: 20px;
+  }
+  .emoteBubble {
+    bottom: calc(100% + 45px);
+  }
+}
+@media (max-width: 715px) {
+  .emoteBar {
+    left: calc(var(--g) + 91px);
+    bottom: calc(var(--size) + 110px);
+  }
+  .emoteBubble {
+    width: 42px;
+    bottom: calc(100% + 42px);
+  }
+}
+@media (max-width: 430px) {
+  .emoteBar {
+    left: calc(var(--g) + 86px);
+  }
+  .emoteMenu {
+    left: -83px;
+  }
+}
+@media (max-height: 628px) and (orientation: portrait) {
+  .emoteBar {
+    left: calc(var(--g) + 48px);
+    bottom: calc(var(--size) + 128px);
+  }
+  .emoteMenu {
+    left: -48px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .emoteBar {
+    --diam: 34px;
+    left: calc(var(--g) + 47px);
+    bottom: 80px;
+  }
+  .emoteMenu {
+    left: -47px;
+  }
+  .emoteBubble {
+    width: 38px;
+    bottom: calc(100% + 40px);
+  }
+}

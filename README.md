@@ -22,11 +22,25 @@ Solvane est un jeu tactique isométrique en français, jouable à la souris, au 
 | Drakéide | Brasail | Sacrifier des PV pour renforcer une frappe |
 | Ailée | Alizée | Combattre à deux cases, pousser contre un obstacle |
 
-## Musique
+## Musiques, bruitages et animations
 
-**Le Moulin d’Ambre** est une pièce instrumentale originale créée avec Sound pour Solvane. La boucle de 76,67 secondes mêle cordes pincées et bois. Le jeu charge le fichier local `public/moulin.mp3` à la première interaction, avec un volume initial de 50 %. La note de musique permet de couper ou de reprendre le morceau sur la carte et en combat.
+Les cinq thèmes instrumentaux sont des compositions originales créées avec Sound pour Solvane. Ils sont montés en boucle et livrés avec le jeu.
 
-Dans **Réglages**, ajuste le volume musical indépendamment des effets sonores. Le jeu mémorise ces choix dans le navigateur. La musique s’atténue en combat, retrouve son niveau en exploration et se met en pause quand l’onglet est masqué. Elle reprend au même endroit à son retour.
+| Lieu | Thème | Durée |
+| --- | --- | --- |
+| Bourg d’Ambre | Le Moulin d’Ambre | 76,67 s |
+| Marais des lys | Le Bal des lentilles d’eau | 56,67 s |
+| Cols de givre | Les Cloches du col | 56 s |
+| Terres de braise | Sous la cendre | 52,5 s |
+| Combat, duel et donjon | Le Choc des lames | 58,33 s |
+
+Clique ou appuie sur une touche pour démarrer la musique. À la frontière, la piste précédente continue pendant le chargement, puis les deux thèmes se croisent sur 2,1 secondes. Le combat commence avec un fondu de 0,78 seconde. En revenant sur la carte, le thème régional reprend sa position avec un fondu de 1,32 seconde. La lecture se suspend quand l’onglet est masqué.
+
+La note de musique coupe ou reprend la bande-son sur la carte et en combat. **Réglages** conserve séparément la musique et les effets sonores. À la première visite, les deux sont actifs à 50 % et 55 %. Si les effets étaient coupés sur un profil existant, réactive-les pour entendre les pas, les sorts et les créatures.
+
+Sur la carte, **E** ou le sourire près de la mini-carte ouvre les six émotes. Elles apparaissent immédiatement sur ton personnage. Les autres joueurs reçoivent la plus récente à la prochaine actualisation de la présence. La durée de validité sur le serveur est de 4,2 secondes.
+
+Les neuf héros ont un cycle de marche articulé et un geste de lancer adapté à leur arme. Les dix créatures se déplacent selon leur silhouette. En combat, les trajets suivent les cases, la visée montre la trajectoire, puis le projectile, l’impact et le recul s’enchaînent. Les effets peuvent être réduits dans **Réglages → Animations et particules**. Les animations suivent les actions sans ralentir la partie. Si plusieurs actions adverses arrivent ensemble, le dernier lancer est représenté.
 
 ## Explorer le Val
 
@@ -73,11 +87,11 @@ npm run dev
 Ouvrir l’adresse indiquée par le serveur. Deux onglets permettent de tester un défi, y compris le rechargement du duel dans le même onglet. Pour essayer la version compilée, lancer `npm start` après la compilation et l’initialisation locale de D1.
 
 ```sh
-node --test tests/battle.test.ts tests/adventure.test.ts tests/online.test.mjs tests/val.test.ts tests/wild.test.ts tests/music.test.ts
+node --test tests/battle.test.ts tests/adventure.test.ts tests/online.test.mjs tests/val.test.ts tests/wild.test.ts tests/music.test.ts tests/animation.test.ts
 node node_modules/typescript/bin/tsc --noEmit
 ```
 
-Les 41 tests couvrent la lecture musicale, les itinéraires, les six quêtes, la fabrication, les trois nouveaux monstres, les sorts, les collisions, la progression, les sauvegardes, les récompenses, les invitations concurrentes, les délais et la reprise de duels. Les tests réseau exécutent le client et le gestionnaire HTTP avec le schéma SQL dans une base en mémoire.
+Les 48 tests couvrent le changement de piste, la pause, les bruitages et motifs des 75 sorts, les émotes multijoueurs, les itinéraires, les six quêtes, la fabrication, les trois nouveaux monstres, les sorts, les collisions, la progression, les sauvegardes, les récompenses, les invitations concurrentes, les délais et la reprise de duels. Les tests réseau exécutent le client et le gestionnaire HTTP avec le schéma SQL dans une base en mémoire.
 
 Le [rapport d’équilibrage](BALANCE.md) décrit les commandes, les résultats et les limites de 4 905 simulations de référence, 468 essais des nouveaux monstres et 108 combats de campagne. Dans les 1 152 duels de contrôle entre IA, le premier joueur gagne 49,22 % des rencontres. Les résultats varient selon les classes et la carte.
 
@@ -90,6 +104,7 @@ Le [rapport d’équilibrage](BALANCE.md) décrit les commandes, les résultats 
 - `lib/online.ts` attribue une session distincte par onglet. La présence est actualisée périodiquement. Après 20 secondes sans signal, un joueur ne figure plus dans la liste. Un nettoyage opportuniste élimine les données expirées au fil des requêtes.
 - Le héros et sa progression sont propres au navigateur et au domaine du jeu. En l’absence de profil V3, la première ouverture importe `solvane-hero-v2`, ou à défaut `solvane-hero-v1`. Le jeu écrit ensuite dans `solvane-hero-v3` et `solvane-val-position`. Les clés V1 et V2 restent inchangées. Le journal conserve les missions, ressources récoltées, chasses, fioles et réserves. Les réglages existants sont conservés. Plusieurs onglets du même navigateur partagent cette progression. Pour jouer avec deux profils indépendants, utiliser deux navigateurs ou deux appareils autorisés.
 - La progression locale est prévue pour un usage amical. Effacer les données du site retire les profils et les réglages de ce navigateur. La migration V3 ne modifie pas le schéma SQL des duels existants.
-- `app/world.tsx` gère les déplacements continus, la lumière et la carte adaptée à l’orientation. `app/arena.tsx` projette la grille isométrique et anime les trajets et les impacts. Les illustrations originales sont stockées dans `public`. Les polices Alegreya et DM Sans sont fournies avec leurs licences. Les petits effets sonores synthétisés sont désactivés par défaut.
+- `app/world.tsx` gère les déplacements continus, la lumière et la carte adaptée à l’orientation. `app/arena.tsx` projette la grille isométrique et anime les trajets et les impacts. Les illustrations originales sont stockées dans `public`. Les polices Alegreya et DM Sans sont fournies avec leurs licences.
+- `app/motion.tsx` articule les membres par costume. `lib/visuals.ts` et `app/spellfx.tsx` définissent la visée et les effets de combat. `lib/music.ts` gère les fondus. `app/effects.ts` module et superpose 26 extraits originaux créés avec Sound, regroupés dans `public/foley.mp3`. Les associations par sort et par monstre se trouvent dans `lib/soundset.ts`.
 
 Le dépôt ne contient aucune sauvegarde de joueur, base d’exécution ou clé d’accès. Pour un hébergement distinct, configurer son propre projet et la liaison D1 nommée `DB`.

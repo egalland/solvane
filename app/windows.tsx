@@ -1,4 +1,4 @@
-import { toggleMix, type Playback } from "@/lib/music";
+import { tracks, toggleMix, type Playback } from "@/lib/music";
 import { beasts, xpWild, drop, flora } from "@/lib/vale";
 import { ranks } from "./world";
 import { useState } from "react";
@@ -356,12 +356,19 @@ export function Grimoire({
   );
 }
 export function Options({
+  track,
   audio,
   prefs,
   change,
   close,
   help,
-}: Exit & { audio: Playback; prefs: Settings; change: (p: Settings) => void; help: () => void }) {
+}: Exit & {
+  track: number;
+  audio: Playback;
+  prefs: Settings;
+  change: (p: Settings) => void;
+  help: () => void;
+}) {
   return (
     <Sheet title="Réglages" close={close}>
       <div className="songBox">
@@ -374,7 +381,7 @@ export function Options({
         >
           <Music2 />
           <span>
-            Musique<small>Le Moulin d’Ambre</small>
+            Musique<small>{tracks[track].title}</small>
           </span>
           <i />
         </button>
@@ -398,10 +405,42 @@ export function Options({
           <small role="alert">Musique indisponible. Coupe-la puis réactive-la pour réessayer.</small>
         )}
       </div>
+      <div className="songBox">
+        <button
+          className="switch"
+          role="switch"
+          aria-label="Effets sonores"
+          aria-checked={prefs.noise}
+          onClick={() =>
+            change({ ...prefs, noise: !prefs.noise, effectsVolume: prefs.effectsVolume || 55 })
+          }
+        >
+          <Volume2 />
+          <span>
+            Effets sonores<small>Pas, sorts, monstres et émotes</small>
+          </span>
+          <i />
+        </button>
+        <label className="songVolume">
+          Volume
+          <input
+            aria-label="Volume des effets sonores"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={prefs.effectsVolume}
+            onChange={(e) => {
+              const effectsVolume = Number(e.currentTarget.value);
+              change({ ...prefs, effectsVolume, noise: effectsVolume > 0 });
+            }}
+          />
+          <output>{prefs.effectsVolume} %</output>
+        </label>
+      </div>
       {(
         [
-          ["noise", "Effets sonores", Volume2],
-          ["fx", "Lumière et particules", Sparkles],
+          ["fx", "Animations et particules", Sparkles],
           ["tags", "Noms des monstres", Tags],
         ] as const
       ).map(([field, text, Icon]) => (
@@ -434,7 +473,7 @@ export function Help({ close }: Exit) {
           <MousePointer2 />
           <b>Explore.</b> Clique au sol, sur la mini-carte ou utilise les flèches et ZQSD. Touche ton
           portrait pour créer ton héros. M ouvre la carte, L le journal, R les provisions. La touche I ouvre
-          le sac, J les donjons.
+          le sac, J les donjons et E les émotes.
         </p>
         <p>
           <Swords />

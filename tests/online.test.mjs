@@ -68,7 +68,7 @@ const heroes = ["Halley", "Iri", "Ono", "Myr"].map((name, cls) => ({
   y: 0.45,
   busy: false,
 }));
-async function call(i, command = { type: "poll" }, status = 200, principal = "first", v2 = false) {
+async function call(i, command = { type: "poll" }, status = 200, principal = "first", v2 = false, emote) {
   const response = await POST(
     new Request("https://example.org/api/game", {
       method: "POST",
@@ -77,7 +77,7 @@ async function call(i, command = { type: "poll" }, status = 200, principal = "fi
         "oai-authenticated-user-id": principal,
         ...(v2 ? { "X-Solvane-Version": "2" } : {}),
       },
-      body: JSON.stringify({ token: tokens[i], me: heroes[i], command }),
+      body: JSON.stringify({ token: tokens[i], me: heroes[i], command, emote }),
     }),
   );
   const data = await response.json();
@@ -353,9 +353,92 @@ async function tab(type, storage = new Map()) {
     }) - 1;
   const code =
     "const {sessionStorage,performance,fetch}=globalThis.solvaneTestTabs[" + index + "];\n" + clientSource;
-  const { sync } = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
-  return { storage, sync, calls };
+  const client = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+  return { storage, ...client, calls };
 }
+
+test("Émotes · six gestes, trois onglets, mouvements et réception unique sur le poll existant", async () => {
+  fresh(12, 10, 4);
+  const [a, b, c] = await Promise.all([tab("navigate"), tab("navigate"), tab("navigate")]);
+  const sender = (await a.sync(heroes[0])).id;
+  const receive = async (client, i) => (await client.sync(heroes[i])).players.find((p) => p.id === sender);
+  let last;
+  for (const id of [0, 1, 2, 3, 4, 5, 5]) {
+    const calls = a.calls.length;
+    a.queueEmote(id);
+    assert.equal(a.calls.length, calls);
+    const frame = a.sync(heroes[0]);
+    assert.equal(frame, a.sync(heroes[0]));
+    assert.equal(
+      (await frame).players.some((p) => p.id === sender),
+      false,
+    );
+    assert.equal(a.calls.length, calls + 1);
+    const peer = await receive(b, 1);
+    assert.equal(b.takeEmote(peer).id, id);
+    assert.notEqual(peer.emote.nonce, last);
+    last = peer.emote.nonce;
+    assert.equal(b.takeEmote(peer), undefined);
+    now += 1650;
+    const seen = sql.prepare("SELECT seen FROM presence WHERE id=?").get(sender).seen;
+    await a.sync(heroes[0]);
+    assert.equal(sql.prepare("SELECT seen FROM presence WHERE id=?").get(sender).seen, seen);
+    heroes[0].x += 0.01;
+    await a.sync(heroes[0]);
+    const moved = await receive(b, 1);
+    assert.deepEqual(moved.emote, peer.emote);
+    assert.equal(b.takeEmote(moved), undefined);
+    assert.equal(c.takeEmote(await receive(c, 2)).id, id);
+  }
+  now += 2600;
+  assert.equal((await receive(b, 1)).emote, undefined);
+  a.queueEmote(4);
+  now += 4000;
+  await a.sync(heroes[0]);
+  assert.equal((await receive(c, 2)).emote, undefined);
+  a.queueEmote(1);
+  await a.sync({ ...heroes[0], busy: true });
+  await a.sync(heroes[0]);
+  assert.equal((await receive(b, 1)).emote, undefined);
+});
+
+test("Émotes · validation stricte, échéance serveur et isolation des défis", async () => {
+  fresh(0, 1, 2);
+  const event = { id: 0, nonce: crypto.randomUUID() };
+  const emit = (value, status = 200) => call(0, undefined, status, "first", true, value);
+  const read = async () => (await call(1, undefined, 200, "first", true)).players[0].emote;
+  for (const bad of [
+    null,
+    [],
+    0,
+    {},
+    { ...event, nonce: "faux" },
+    { ...event, expires: now + 8000 },
+    ...[-1, 6, 2.5, "1", false, null].map((id) => ({ ...event, id })),
+  ])
+    await emit(bad, 400);
+  await call(0, undefined, 400, "first", false, event);
+  heroes[0].busy = true;
+  await emit(event, 400);
+  heroes[0].busy = false;
+  const target = (await emit(event)).id;
+  const first = await read();
+  assert.equal(first.expires, now + 4200);
+  now += 2000;
+  await emit(event);
+  assert.deepEqual(await read(), first);
+  assert.equal((await call(1)).players[0].emote, undefined);
+  now += 2200;
+  assert.equal(await read(), undefined);
+  await emit({ ...event, nonce: crypto.randomUUID() });
+  const challenge = { type: "challenge", target };
+  await call(1, challenge, 400, "first", true, event);
+  const invitation = (await call(1, challenge, 200, "first", true)).invite;
+  assert.equal(invitation.to.emote, undefined);
+  assert.ok(!sql.prepare("SELECT state FROM duels").get().state.includes("emote"));
+  const others = (await call(2, undefined, 200, "first", true)).players;
+  assert.ok(others.every((p) => p.busy && !p.emote));
+});
 
 test("V2 · deux onglets du même navigateur, rechargement, reprise, refus des tours périmés et forfait", async () => {
   fresh(11, 12);

@@ -1,0 +1,302 @@
+.puppet,
+.puppet .rig {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  pointer-events: none;
+}
+.puppet .rig {
+  overflow: visible;
+  display: none;
+}
+main:not(.reduced) :is(.walking, .striding, .casting) .puppet .rig {
+  display: block;
+}
+main:not(.reduced) :is(.walking, .striding, .casting) .puppet > img {
+  display: none;
+}
+.valley .pawn.walking .model {
+  animation: none;
+}
+.walking {
+  --step-ms: 216ms;
+}
+.walking.brisk {
+  --step-ms: 155ms;
+}
+:is(.walking, .striding) .puppet {
+  --cycle: calc(var(--step-ms) * 2);
+}
+:is(.walking, .striding) .rig .leg {
+  animation: gait var(--cycle) linear infinite;
+}
+:is(.walking, .striding) .rig .shin {
+  animation: bend var(--cycle) linear infinite;
+}
+:is(.walking, .striding) .rig :is(.far, .far .shin) {
+  animation-delay: calc(-1 * var(--step-ms));
+}
+:is(.walking, .striding) .rig .trunk {
+  animation: weightShift var(--step-ms) ease-in-out infinite;
+}
+:is(.walking, .striding) .rig .weapon {
+  animation: armSwing var(--cycle) ease-in-out infinite;
+}
+.valley .walking .shade {
+  animation: stepShadow var(--step-ms) ease-in-out infinite;
+}
+.casting .rig .trunk {
+  animation: castWeight var(--impact-ms) ease-in-out both;
+}
+.casting .rig .weapon {
+  animation: castArm var(--impact-ms) ease-in-out both;
+}
+.casting .rig .leg.far {
+  animation: brace var(--impact-ms) ease-out both;
+}
+@keyframes gait {
+  0%,
+  100% {
+    transform: translate(7px, 0) rotate(-18deg);
+  }
+  25% {
+    transform: translate(0, -2px) rotate(0deg);
+  }
+  50% {
+    transform: translate(-6px, -2px) rotate(10deg);
+  }
+  67% {
+    transform: translate(-2px, -10px) rotate(-10deg);
+  }
+  84% {
+    transform: translate(6px, -8px) rotate(-20deg);
+  }
+}
+@keyframes bend {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  18% {
+    transform: rotate(5deg);
+  }
+  42% {
+    transform: rotate(2deg);
+  }
+  68% {
+    transform: rotate(36deg);
+  }
+  85% {
+    transform: rotate(21deg);
+  }
+}
+@keyframes weightShift {
+  0%,
+  100% {
+    transform: translateY(2px) rotate(3deg);
+  }
+  55% {
+    transform: translateY(-7px) rotate(1deg);
+  }
+}
+@keyframes armSwing {
+  0%,
+  100% {
+    transform: rotate(-8deg) translateX(1px);
+  }
+  50% {
+    transform: rotate(9deg) translateX(-3px);
+  }
+}
+@keyframes stepShadow {
+  50% {
+    scale: 0.82 0.92;
+    opacity: 0.73;
+  }
+}
+@keyframes castWeight {
+  0%,
+  100% {
+    transform: none;
+  }
+  34% {
+    transform: rotate(-8deg) translateY(3px);
+  }
+  78% {
+    transform: rotate(9deg) translateX(7px);
+  }
+}
+@keyframes castArm {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  37% {
+    transform: rotate(-23deg);
+  }
+  78% {
+    transform: translate(7px, -3px) rotate(27deg);
+  }
+}
+@keyframes brace {
+  58% {
+    transform: rotate(-10deg) translateX(6px);
+  }
+}
+@keyframes bound {
+  50% {
+    translate: 0 -10%;
+    rotate: 3deg;
+  }
+}
+@keyframes pounce {
+  30% {
+    translate: -6% 3%;
+    rotate: -5deg;
+  }
+  76% {
+    translate: 15% -7%;
+    rotate: 8deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main :is(.walking, .striding, .casting) .puppet .rig {
+    display: none !important;
+  }
+  main :is(.walking, .striding, .casting) .puppet > img {
+    display: block !important;
+  }
+}
+.striding .critter {
+  animation: bound var(--step-ms) ease-in-out infinite;
+}
+.striding .critter.hop {
+  animation: leap calc(var(--step-ms) * 2) ease-in-out infinite;
+}
+.striding .critter.stomp {
+  animation: stomp var(--step-ms) ease-in-out infinite;
+}
+.striding .critter.skitter {
+  animation: scurry var(--step-ms) linear infinite;
+}
+.striding .critter.hover {
+  animation: soar calc(var(--step-ms) * 2) ease-in-out infinite;
+}
+.striding .critter :is(.limb1, .limb2) {
+  transform-origin: 60px 93px;
+  animation: pads var(--cycle) ease-in-out infinite alternate;
+}
+.striding .critter .limb2 {
+  animation-direction: alternate-reverse;
+}
+.striding .critter .limb3,
+.casting .critter .limb3 {
+  transform-origin: 72px 54px;
+  animation: toss var(--step-ms, 175ms) ease-in-out infinite alternate;
+}
+.striding .critter.hover .limb3 {
+  animation-name: flap;
+}
+.casting .critter {
+  animation: pounce var(--impact-ms) ease-in-out both;
+}
+@keyframes leap {
+  20% {
+    translate: 0 2%;
+    rotate: -3deg;
+  }
+  52% {
+    translate: 0 -22%;
+    rotate: 3deg;
+  }
+  84% {
+    translate: 0 1%;
+  }
+}
+@keyframes stomp {
+  40% {
+    translate: 0 -5%;
+    rotate: 3deg;
+  }
+  85% {
+    translate: 0 1%;
+    rotate: -1deg;
+  }
+}
+@keyframes scurry {
+  25%,
+  75% {
+    translate: 0 -3%;
+  }
+  50% {
+    rotate: -2deg;
+  }
+}
+@keyframes soar {
+  50% {
+    translate: 0 -18%;
+  }
+}
+@keyframes pads {
+  0% {
+    translate: -6px 1px;
+    rotate: 4deg;
+  }
+  100% {
+    translate: 6px -4px;
+    rotate: -6deg;
+  }
+}
+@keyframes toss {
+  100% {
+    rotate: -4deg;
+  }
+}
+@keyframes flap {
+  100% {
+    rotate: 12deg;
+  }
+}
+.walking .feet::before,
+.walking .feet::after {
+  content: "";
+  position: absolute;
+  top: 44%;
+  left: 30%;
+  border-radius: 50%;
+  width: 7%;
+  aspect-ratio: 1;
+  background: var(--dust, #f9df97);
+  box-shadow: 6px -4px 0 -1px var(--dust, #f9df97);
+  animation: dust calc(2 * var(--step-ms)) ease-out infinite;
+}
+.walking .feet::after {
+  left: 60%;
+  animation-delay: calc(-1 * var(--step-ms));
+}
+.walking.flipped .feet {
+  transform: scaleX(-1);
+}
+@keyframes dust {
+  from {
+    opacity: 0.75;
+    translate: 0 0;
+    scale: 0.35;
+  }
+  to {
+    opacity: 0;
+    translate: -410% -205%;
+    scale: 1.55;
+  }
+}
+.reduced .walking .feet::before,
+.reduced .walking .feet::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .walking .feet::before,
+  .walking .feet::after {
+    display: none;
+  }
+}

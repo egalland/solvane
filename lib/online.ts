@@ -9,7 +9,8 @@ export type Me = {
   y: number;
   busy: boolean;
 };
-export type Player = Me & { id: string };
+export type Emote = { id: number; nonce: string; expires: number };
+export type Player = Me & { id: string; emote?: Emote };
 export type Match = {
   id: string;
   side: 0 | 1;
@@ -54,25 +55,55 @@ function key() {
 let pending = Promise.resolve();
 let queuedPoll: Promise<World> | null = null;
 let queuedAvatar = "";
+let queuedEmote: Emote | null = null;
+// Une seule réaction par relève de la carte. Pas de rattrapage après une coupure.
+export function queueEmote(id: number) {
+  if (!Number.isInteger(id) || id < 0 || id > 5) return;
+  if (!globalThis.crypto?.randomUUID) return;
+  queuedEmote = { id, nonce: crypto.randomUUID(), expires: Date.now() + 3200 };
+}
+// Garder les identifiants quelques secondes même si la carte a été démontée.
+const seen = new Map<string, number>();
+export function takeEmote(player: Player) {
+  const event = player.emote;
+  if (!event || player.busy || !Number.isInteger(event.id) || event.id < 0 || event.id > 5) return;
+  const now = Date.now();
+  for (const [k, end] of seen) if (end <= now) seen.delete(k);
+  const k = player.id + ":" + event.nonce;
+  if (event.expires <= now || seen.has(k)) return;
+  seen.set(k, event.expires + 9000);
+  return event;
+}
 export function sync(me: Me, command: Command = { type: "poll" }): Promise<World> {
   // En entrant en donjon, signaler immédiatement l'indisponibilité même si une
   // lecture de la clairière est encore en cours. Seuls les doublons sont fusionnés.
   const avatar = JSON.stringify(me);
   if (command.type === "poll" && queuedPoll && queuedAvatar === avatar) return queuedPoll;
-  const body = JSON.stringify({ token: key(), me, command });
+  const request = { token: key(), me: { ...me }, command };
+  if (me.busy || command.type !== "poll") queuedEmote = null;
   const task = pending.then(async (): Promise<World> => {
+    let emote;
+    if (command.type === "poll" && !request.me.busy && queuedEmote) {
+      const { id, nonce, expires } = queuedEmote;
+      if (expires > Date.now()) emote = { id, nonce };
+      queuedEmote = null;
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
     try {
       const response = await fetch("/api/game", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Solvane-Version": "2" },
-        body,
+        body: JSON.stringify({ ...request, emote }),
         cache: "no-store",
         signal: controller.signal,
       });
       const data = (await response.json().catch(() => null)) as (World & { error?: string }) | null;
       if (!response.ok || !data?.id) throw new Error(data?.error || "Serveur indisponible.");
+      // L’horloge du navigateur peut différer de celle du serveur.
+      for (const p of data.players) {
+        if (p.emote) p.emote.expires += Date.now() - data.now;
+      }
       return data as World;
     } catch (error) {
       if (error instanceof Error && error.name === "Error") throw error;

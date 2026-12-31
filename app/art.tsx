@@ -1,3 +1,5 @@
+import { Puppet, Creature } from "./motion";
+export { chime } from "./effects";
 import type { Mix } from "@/lib/music";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { KINDS, isHero, spellInfo, type Spell } from "@/lib/battle";
@@ -6,7 +8,7 @@ import type { Profile } from "@/lib/adventure";
 export type { Profile } from "@/lib/adventure";
 export { lv, WILD_XP as reward } from "@/lib/adventure";
 export type Look = Pick<Profile, "cls" | "hue" | "name">;
-export type Settings = Mix & { tags: boolean; fx: boolean; noise: boolean };
+export type Settings = Mix & { tags: boolean; fx: boolean; noise: boolean; effectsVolume: number };
 export const people = [
   "Elfe des bois",
   "Humain des cimes",
@@ -109,7 +111,7 @@ function dye(k: number, h: number) {
   }
   return dyed.get(key)!;
 }
-export function Figure({ k, h = 0 }: { k: number; h?: number }) {
+export function Figure({ k, h = 0, motion = false }: { k: number; h?: number; motion?: boolean }) {
   const [costume, set] = useState({ k: -1, h: 0, url: "" });
   useEffect(() => {
     let mounted = true;
@@ -121,14 +123,9 @@ export function Figure({ k, h = 0 }: { k: number; h?: number }) {
       mounted = false;
     };
   }, [k, h]);
-  return (
-    <img
-      draggable="false"
-      alt=""
-      className={"sprite sp" + k}
-      src={costume.k === k && costume.h === h ? costume.url : img(k)}
-    />
-  );
+  const url = costume.k === k && costume.h === h ? costume.url : img(k);
+  if (motion) return isHero(k) ? <Puppet kind={k} src={url} /> : <Creature kind={k} src={url} />;
+  return <img draggable="false" alt="" className={"sprite sp" + k} src={url} />;
 }
 export function Face({ k, h = 0 }: { k: number; h?: number }) {
   return (
@@ -269,30 +266,4 @@ export function SpellBar({
       )}
     </div>
   );
-}
-let audio: AudioContext | undefined;
-export function chime(kind: "move" | "cast" | "hit" | "win" | "tap") {
-  if (!window.AudioContext) return;
-  try {
-    const ac = (audio ??= new AudioContext());
-    if (ac.state === "suspended") void ac.resume();
-    const t = ac.currentTime,
-      o = ac.createOscillator(),
-      gain = ac.createGain();
-    o.type = kind === "hit" ? "triangle" : "sine";
-    const a = { move: 340, cast: 280, hit: 170, win: 510, tap: 620 }[kind];
-    const duration = { move: 0.11, cast: 0.24, hit: 0.18, win: 0.42, tap: 0.09 }[kind];
-    o.frequency.setValueAtTime(a, t);
-    o.frequency.exponentialRampToValueAtTime(
-      a * (kind === "cast" || kind === "win" ? 2.2 : 0.32),
-      t + duration,
-    );
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(kind === "hit" ? 0.1 : 0.035, t + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    o.connect(gain);
-    gain.connect(ac.destination);
-    o.start();
-    o.stop(t + duration + 0.01);
-  } catch {}
 }
