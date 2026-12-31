@@ -15,6 +15,12 @@ export type Fighter = Pos & {
   damage?: number;
   /** Protection du second joueur, conservée jusqu’à absorption. */
   opening?: number;
+  /** Soin du Moussard par PA conservé à la fin du tour de sa cible. */
+  spores?: number;
+  /** Protection de Frimas contre la première attaque, sauf au contact. */
+  givre?: number;
+  /** Centre fixe de l’éruption, indépendante des déplacements de la cible. */
+  lave?: Pos & { damage: number };
 };
 export type Battle = {
   units: [Fighter, Fighter];
@@ -49,6 +55,9 @@ type Effects = {
   fury?: number;
   sweetSpot?: number;
   collision?: number;
+  spores?: number;
+  givre?: number;
+  lave?: number;
 };
 export type Spell = Effects & {
   name: string;
@@ -90,6 +99,12 @@ function spell(
   if (fx.fury) parts.push("+" + fx.fury + " à 50 % de tes PV ou moins");
   if (fx.sweetSpot) parts.push("+" + fx.sweetSpot + " à exactement 2 cases");
   if (fx.collision) parts.push("+" + fx.collision + " si la poussée est bloquée");
+  if (fx.spores) parts.push("récupère " + fx.spores + " PV par PA inutilisé à la fin du tour adverse");
+  if (fx.givre) parts.push("réduit la première attaque reçue de " + fx.givre + " sauf au contact");
+  if (fx.lave)
+    parts.push(
+      "éruption de " + fx.lave + " dégâts sur la case visée et ses 4 voisines en fin de tour adverse",
+    );
   if (fx.execute) parts.push("+8 si la cible a 40 % de ses PV ou moins");
   if (fx.ambush) parts.push("+8 si la cible a au moins 75 % de ses PV");
   if (fx.crush) parts.push("+6 sous bouclier");
@@ -328,6 +343,39 @@ export const KINDS: Kind[] = [
       spell("Serres de feu", "Swords", "#ffae45", 3, 1, 4, 14, 1, { charge: true }),
     ],
   },
+  {
+    name: "Moussard",
+    role: "Facile",
+    hp: 80,
+    desc: "Ce hérisson se nourrit des PA que tu gardes. Dépense-les tous pour neutraliser ses spores.",
+    spells: [
+      spell("Piquants de mousse", "Sprout", "#9cd26a", 3, 1, 3, 9),
+      spell("Nuage fertile", "Cloud", "#e7d86d", 3, 1, 5, 11, 1, { spores: 3, arc: true }),
+      spell("Roulade de ronce", "Orbit", "#63ce99", 3, 1, 4, 10, 1, { charge: true }),
+    ],
+  },
+  {
+    name: "Frimas",
+    role: "Difficile",
+    hp: 117,
+    desc: "Ce loup cristallise sa fourrure. Brise le givre au contact ou sacrifie un petit tir avant ton grand sort.",
+    spells: [
+      spell("Crocs de neige", "Swords", "#80cdff", 3, 1, 2, 12),
+      spell("Hurlement polaire", "Wind", "#93edff", 3, 1, 5, 14, 1, { givre: 10, arc: true }),
+      spell("Griffe de verre", "Gem", "#9eacff", 3, 1, 3, 13, 1, { push: 2 }),
+    ],
+  },
+  {
+    name: "Caldrin",
+    role: "Élite",
+    hp: 131,
+    desc: "Cette salamandre marque le sol. Termine ton tour à deux cases ou plus du centre de l’éruption.",
+    spells: [
+      spell("Éclat de scorie", "Flame", "#ffb544", 3, 1, 5, 12, 0, { arc: true }),
+      spell("Faille de lave", "Mountain", "#ff754c", 3, 1, 5, 14, 1, { lave: 14, arc: true }),
+      spell("Morsure de soufre", "Zap", "#f7e765", 3, 1, 3, 14, 1),
+    ],
+  },
 ];
 
 export type Bonus = { hp?: number; damage?: number; shield?: number; power?: number; mp?: number };
@@ -483,6 +531,42 @@ function powerOf(u: Fighter, v: Fighter, s: Spell) {
   if (s.crush && u.shield > 0) d += 6;
   return d;
 }
+function applyHit(v: Fighter, hit: number, results: string[]) {
+  const absorbed = Math.min(v.shield, hit);
+  const hurt = Math.min(v.hp, hit - absorbed);
+  v.shield -= absorbed;
+  if (v.opening) v.opening = Math.max(0, v.opening - absorbed);
+  v.hp -= hurt;
+  if (hurt) results.push("−" + hurt + " PV");
+  if (absorbed) results.push("−" + absorbed + " de bouclier");
+}
+
+function resolveWildEffects(b: Battle, u: Fighter, v: Fighter) {
+  if (u.spores) {
+    const heal = Math.min(v.maxHp - v.hp, u.ap * u.spores);
+    v.hp += heal;
+    delete u.spores;
+    b.log.push(
+      heal ? "Spores · " + v.name + " récupère " + heal + " PV." : "Les spores se dissipent sans soin.",
+    );
+  }
+  if (u.lave) {
+    const mark = u.lave;
+    delete u.lave;
+    if (dist(u, mark) > 1) {
+      b.log.push(u.name + " esquive l’éruption.");
+    } else {
+      const results: string[] = [];
+      applyHit(u, mark.damage, results);
+      b.log.push("Éruption sur " + u.name + " · " + results.join(", "));
+      if (!u.hp) {
+        b.winner = 1 - b.active;
+        b.log.push(v.name + " remporte le duel !");
+      }
+    }
+  }
+}
+
 function cast(b: Battle, i: number, at: Pos) {
   const u = b.units[b.active],
     v = b.units[1 - b.active];
@@ -517,6 +601,8 @@ function cast(b: Battle, i: number, at: Pos) {
   }
   if (s.damage) {
     let hit = powerOf(u, v, s);
+    // La charge atteint le contact avant le choc. La poussée intervient après.
+    const frost = v.givre && dist(u, v) > 1 ? v.givre : 0;
     if (s.consumeSlow && v.slow > 0) {
       v.slow = 0;
       results.push("ralentissement consommé");
@@ -525,14 +611,31 @@ function cast(b: Battle, i: number, at: Pos) {
       hit += s.collision;
       results.push("collision");
     }
-    const absorbed = Math.min(v.shield, hit);
-    const hurt = Math.min(v.hp, hit - absorbed);
+    if (v.givre) {
+      results.push(
+        frost ? "givre · " + Math.min(hit, frost) + " dégâts bloqués" : "givre brisé au contact",
+      );
+      hit = Math.max(0, hit - frost);
+      delete v.givre;
+    }
     u.power = 0;
-    v.shield -= absorbed;
-    if (v.opening) v.opening = Math.max(0, v.opening - absorbed);
-    v.hp -= hurt;
-    if (hurt) results.push("−" + hurt + " PV");
-    if (absorbed) results.push("−" + absorbed + " de bouclier");
+    applyHit(v, hit, results);
+  }
+  if (s.spores && v.hp) {
+    v.spores = s.spores;
+    results.push(
+      "spores · " + u.name + " récupère " + s.spores + " PV par PA inutilisé en fin de tour adverse",
+    );
+  }
+  if (s.givre && v.hp) {
+    u.givre = s.givre;
+    results.push("givre · " + s.givre + " dégâts bloqués au premier coup, sauf au contact");
+  }
+  if (s.lave && v.hp) {
+    v.lave = { ...pos(v), damage: s.lave };
+    results.push(
+      "lave · éloigne-toi de 2 cases avant la fin de ton tour pour éviter " + s.lave + " dégâts",
+    );
   }
   if (s.swap) {
     const start = pos(u);
@@ -593,6 +696,8 @@ export function act(before: Battle, side: number, action: Action): Battle {
       cast(b, action.spell, action);
       break;
     case "end":
+      resolveWildEffects(b, u, v);
+      if (b.winner !== null) break;
       b.active = 1 - side;
       b.turn++;
       v.ap = MAX_AP;

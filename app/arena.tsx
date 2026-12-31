@@ -32,6 +32,9 @@ function Status({ actor, a, right, on }: { actor: Fighter; a: Look; right: boole
           </span>
         </div>
         <div className="conditions">
+          {!!actor.spores && <span> Spores · {actor.spores} PV/PA</span>}
+          {!!actor.givre && <span>Givre · {actor.givre}</span>}
+          {actor.lave && <span className="molten">Lave · −{actor.lave.damage} PV</span>}
           {!!actor.damage && <span title="Dégâts supplémentaires par frappe">+{actor.damage} DGT</span>}
           {actor.shield > 0 && (
             <span>
@@ -86,6 +89,7 @@ export function Arena({
     program = KINDS[self.kind],
     s = program.spells[chosen];
   const units = useRef<Array<HTMLDivElement | null>>([]);
+  const lava = b.units[0].lave;
   const can = b.winner === null && side === b.active && !pending;
   const legal = can ? (s ? targets(b, chosen) : moves(b)) : [];
   const reach = s && can ? range(b, chosen) : [];
@@ -201,7 +205,13 @@ export function Arena({
     >
       <div
         className="landscape"
-        style={dungeon ? { backgroundImage: "url(/d" + dungeon.id + ".webp)" } : undefined}
+        style={
+          dungeon
+            ? { backgroundImage: "url(/d" + dungeon.id + ".webp)" }
+            : b.units[1].kind >= 16
+              ? { backgroundImage: "url(/d" + (b.units[1].kind - 16) + ".webp)", backgroundSize: "cover" }
+              : undefined
+        }
       />
       <div className="battleTint" />
       <Status actor={b.units[0]} a={looks[0]} right={false} on={b.active === 0} />
@@ -270,6 +280,7 @@ export function Arena({
             <rect width="900" height="495" fill="url(#sun)" />
           </g>
           {points.map((p, i) => {
+            const hot = lava && Math.abs(lava.x - p.x) + Math.abs(lava.y - p.y) <= 1;
             const [x, y] = coords(p),
               ok = legal.some((q) => eq(q, p)),
               wall = b.blocks.some((q) => eq(q, p)),
@@ -315,6 +326,16 @@ export function Arena({
                   strokeOpacity={ok ? 1 : 0.72}
                   strokeWidth={ok ? 1.8 : 1.2}
                 />
+                {hot && (
+                  <polygon
+                    className="eruption"
+                    points={tile}
+                    fill="#fb491aac"
+                    pointerEvents="none"
+                    stroke="#ffd98b"
+                    strokeWidth={3}
+                  />
+                )}
                 {wall && <use className="terrainRock" href="#rock" pointerEvents="none" />}
                 {way && !focus && <circle r="4" fill="#5f8129" />}
               </g>
@@ -415,7 +436,11 @@ export function Arena({
             )}
           </button>
         </div>
-        <span className="battlehint">{msg || "Tour de " + active.name}</span>
+        <span className="battlehint">
+          {lava && can && !s
+            ? "Lave · quitte les cases rouges avant la fin du tour"
+            : msg || "Tour de " + active.name}
+        </span>
         {s && (
           <div className="chosen" onClick={() => pick(-1)}>
             <Info s={spellInfo(s, self.damage ?? 0)} />

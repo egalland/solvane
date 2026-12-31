@@ -71,11 +71,12 @@ export function VictoryLoot({
   );
 }
 export function Bag({
+  stock,
   p,
   close,
   wear,
   explore,
-}: { wear: (id: number) => void; explore: (d: number) => void } & Exit) {
+}: { stock: () => void; wear: (id: number) => void; explore: (d: number) => void } & Exit) {
   const [id, choose] = useState(() => p.owned.at(-1) ?? 0);
   const it = ITEMS[id],
     owned = p.owned.includes(id),
@@ -86,9 +87,13 @@ export function Bag({
     hp = KINDS[p.cls].hp + stats.hp;
   const tier = it.tier - 1;
   const progress = p.clears.reduce((sum, c) => sum + c, 0);
-  const won = p.wins.reduce((sum, c) => sum + c, progress);
+  const won = [...p.wins, ...p.journal.hunts].reduce((sum, c) => sum + c, progress);
   return (
     <Sheet title="Équipement" close={close} style="pack">
+      <button className="secondary packStock" onClick={stock}>
+        <Backpack />
+        Provisions · {p.journal.stock.reduce((a, b) => a + b, 0)}
+      </button>
       <div className="bagColumns">
         <div className="paperdoll">
           <div className="portraitScene">

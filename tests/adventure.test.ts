@@ -25,7 +25,7 @@ test("Les identités, statistiques et niveaux V1 sont conservés sans réécritu
     const raw = { ...old, cls };
     const p = loadProfile(JSON.stringify(raw));
     assert.deepEqual({ name: p.name, cls: p.cls, hue: p.hue, xp: p.xp, wins: p.wins }, raw);
-    assert.equal(p.version, 2);
+    assert.equal(p.version, 3);
     assert.equal(lv(p.xp), 13);
     assert.deepEqual(p.equipped, [0, 1, 2]);
     assert.deepEqual(p.owned, [0, 1, 2]);

@@ -1,3 +1,4 @@
+import { recover, beasts, xpWild, drop, type Journal } from "./vale.ts";
 import { createBattle, isHero, KINDS, type Battle, type Bonus } from "./battle.ts";
 export type { Bonus } from "./battle.ts";
 
@@ -8,7 +9,8 @@ export type Profile = {
   hue: number;
   xp: number;
   wins: number[];
-  version: 2;
+  version: 3;
+  journal: Journal;
   owned: number[];
   equipped: number[];
   rooms: number[];
@@ -150,7 +152,8 @@ export function loadProfile(raw: unknown): Profile {
     return typeof id === "number" && owned.has(id) && ITEMS[id].slot === slot ? id : fallback;
   });
   return {
-    version: 2,
+    version: 3,
+    journal: recover(p.journal),
     name: name || "Kaël",
     cls: typeof p.cls === "number" && isHero(p.cls) ? p.cls : 1,
     hue: typeof p.hue === "number" && Number.isFinite(p.hue) ? ((Math.round(p.hue) % 360) + 360) % 360 : 0,
@@ -182,6 +185,13 @@ export function bonuses(p: Profile): Required<Bonus> {
     if (!item || item.slot !== slot || !p.owned.includes(id)) continue;
     for (const key of Object.keys(total) as (keyof Bonus)[]) total[key] += item.bonus[key] ?? 0;
   }
+  const j = p.journal;
+  if (j.missions[1] === 2 && p.equipped[1] >= 0) total.hp += 5;
+  if (j.missions[3] === 2 && p.equipped[2] >= 0) total.shield += 5;
+  if (j.missions[5] === 2 && p.equipped[0] >= 0) total.damage++;
+  if (j.drink === 0) total.hp += 14;
+  if (j.drink === 1) total.mp += 2;
+  if (j.drink === 2) total.power += 12;
   return total;
 }
 
@@ -234,6 +244,7 @@ export type Reward = {
 export function resolveFight(p: Profile, encounter: Encounter, won: boolean): Reward {
   const profile: Profile = {
     ...p,
+    journal: recover(p.journal),
     owned: [...p.owned],
     wins: [...p.wins],
     rooms: [...p.rooms],
@@ -251,8 +262,13 @@ export function resolveFight(p: Profile, encounter: Encounter, won: boolean): Re
     let kind: number;
     if (encounter.type === "wild") {
       kind = encounter.kind;
-      if (!Number.isInteger(kind) || !WILD_XP[kind - 6]) throw new Error("Monstre inconnu.");
-      if (won) xp = WILD_XP[kind - 6];
+      if (!Number.isInteger(kind) || !beasts.includes(kind)) throw new Error("Monstre inconnu.");
+      if (won) {
+        xp = xpWild[beasts.indexOf(kind)];
+        const j = profile.journal;
+        if (kind >= 16) j.hunts[kind - 16] = add(j.hunts[kind - 16], 1);
+        j.stock[drop(kind)] = add(j.stock[drop(kind)], 1);
+      }
     } else {
       const { id, room } = encounter;
       const stage = currentRoom(p, id);

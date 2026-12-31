@@ -30,7 +30,10 @@ import {
   type Settings as Prefs,
 } from "./art";
 import { Creator, Options, Help, Duel, Monsters, Grimoire } from "./windows";
-import { Glade, origin } from "./world";
+import { Glade, origin, Atlas, type Guide } from "./world";
+import { Journal, Dialogue, Stock } from "./quests";
+import { land, xy, beasts, change, spend, drop, flora, type Spot, type Change } from "@/lib/vale";
+import type { Pos } from "@/lib/battle";
 import { Arena } from "./arena";
 import { Bag, Dungeons, VictoryLoot, type RoomId } from "./voyage";
 import {
@@ -45,13 +48,17 @@ import {
   type Encounter,
 } from "@/lib/adventure";
 import "./v2.css";
+import "./val.css";
 const base: Profile = loadProfile(null);
 const initial: Prefs = { noise: false, fx: true, tags: true };
 const guest: Look = { cls: 0, hue: 0, name: "Lyria" };
-const localKey = "solvane-hero-v2";
+const localKey = "solvane-hero-v3";
+const where = "solvane-val-position";
 function saved(): Profile {
   const old = read("solvane-hero-v1", base);
-  return loadProfile(read(localKey, old) ?? old);
+  const v2 = read("solvane-hero-v2", old);
+  const v3 = read(localKey, v2);
+  return loadProfile(v3 && typeof v3 === "object" && typeof v3.name === "string" ? v3 : v2);
 }
 function read<T>(key: string, fallback: T): T {
   try {
@@ -80,6 +87,8 @@ export default function Game() {
     [second, guestLook] = useState(guest);
   const [notice, announce] = useState(""),
     [result, display] = useState(false);
+  const guide: Guide = useRef(null);
+  const [npc, meet] = useState(0);
   const [chapter, bookAt] = useState(0),
     [room, setRoom] = useState<RoomId | null>(null);
   const [prize, give] = useState<Reward | null>(null),
@@ -116,6 +125,26 @@ export default function Game() {
     assign(equip(latest(), id));
     if (prefs.noise) chime("tap");
   }
+  function apply(action: Change) {
+    const p = latest(),
+      next = change(p, action);
+    if (next === p) return;
+    assign(next);
+    if (prefs.noise) chime(next.xp !== p.xp ? "win" : "tap");
+    if (action.type === "gather") toast("+1 " + flora[Math.floor(action.id / 3)] + " · Provisions");
+  }
+  function travel(s: Pos | Spot) {
+    close();
+    guide.current?.(s);
+  }
+  function visit(s: Spot) {
+    if (s.type === "folk") {
+      meet(s.i);
+      open("talk");
+    } else if (s.type === "gate") explore(s.i);
+    else if (s.type === "node") apply({ type: "gather", id: s.i });
+    else monster(beasts[s.i]);
+  }
   function explore(id: number) {
     bookAt(id);
     open("dungeons");
@@ -144,7 +173,11 @@ export default function Game() {
   }
   useEffect(() => {
     const p = saved();
+    const loc = read(where, origin);
+    if (loc && Number.isFinite(loc.x) && Number.isFinite(loc.y) && land(loc))
+      position.current = { x: loc.x, y: loc.y };
     setProfile(p);
+    if (!read(localKey, null)) write(localKey, p);
     bookAt(p.clears[1] > 0 ? 2 : p.clears[0] > 0 ? 1 : 0);
     const reconcile = (e: StorageEvent) => {
       if (e.key !== localKey || !e.newValue) return;
@@ -179,7 +212,7 @@ export default function Game() {
         cls: p.cls,
         hue: p.hue,
         level: lv(p.xp),
-        ...position.current,
+        ...xy(position.current),
         busy: !!off,
       };
       let next = await sync(avatar, command);
@@ -261,6 +294,7 @@ export default function Game() {
     const p = latest();
     if (!unlocked(p, id)) return;
     const battle = dungeonBattle(p, id);
+    if (p.journal.drink >= 0) assign(spend(p));
     close();
     bookAt(id);
     setRoom({ id, room: p.rooms[id] });
@@ -276,6 +310,8 @@ export default function Game() {
     if (invite || match || busy) return;
     close();
     guestLook(other);
+    const p = latest();
+    if (!isHero(other.cls) && p.journal.drink >= 0) assign(spend(p));
     setRoom(null);
     give(null);
     lastReward.current = "";
@@ -283,7 +319,7 @@ export default function Game() {
     newRound((i) => i + 1);
     fight(
       createBattle(
-        { name: profile.name, kind: profile.cls, bonus: isHero(other.cls) ? undefined : bonuses(profile) },
+        { name: profile.name, kind: profile.cls, bonus: isHero(other.cls) ? undefined : bonuses(p) },
         { name: other.name, kind: other.cls },
       ),
     );
@@ -349,6 +385,9 @@ export default function Game() {
         readAt(+e.code.slice(-1) - 1);
         open("book");
       }
+      if (e.key.toLowerCase() === "m") open("atlas");
+      if (e.key.toLowerCase() === "l") open("journal");
+      if (e.key.toLowerCase() === "r") open("stock");
       if (e.key.toLowerCase() === "i") open("bag");
       if (e.key.toLowerCase() === "j") open("dungeons");
       if (e.key.toLowerCase() === "p") open("edit");
@@ -387,16 +426,20 @@ export default function Game() {
     <main className={prefs.fx ? "" : "reduced"} onContextMenu={(e) => e.preventDefault()}>
       {!b ? (
         <>
-          <Glade
-            profile={profile}
-            settings={prefs}
-            paused={!!panel || !!invite}
-            players={connected ? peers : []}
-            position={position}
-            open={open}
-            choose={monster}
-            invite={challenge}
-          />
+          {ready && (
+            <Glade
+              profile={profile}
+              settings={prefs}
+              paused={!!panel || !!invite}
+              players={connected ? peers : []}
+              position={position}
+              open={open}
+              guide={guide}
+              visit={visit}
+              savePos={(p) => write(where, p)}
+              invite={challenge}
+            />
+          )}
           <button
             className="identity plate"
             onClick={() => open("edit")}
@@ -430,10 +473,7 @@ export default function Game() {
           >
             <Backpack />
           </button>
-          <div className="place">
-            <span>Clairière d’Ambre</span>
-            <i />
-          </div>
+
           <nav className="toptools">
             <button
               className="circle people"
@@ -533,8 +573,21 @@ export default function Game() {
           {notice}
         </div>
       )}
+      {!invite && !b && panel === "journal" && (
+        <Journal p={profile} go={travel} close={close} apply={apply} />
+      )}
+      {!invite && !b && panel === "talk" && (
+        <Dialogue p={profile} n={npc} go={travel} close={close} apply={apply} />
+      )}
+      {!invite && !b && panel === "stock" && (
+        <Stock p={profile} bag={() => show("bag")} close={close} apply={apply} />
+      )}
+      {!invite && !b && panel === "atlas" && (
+        <Atlas p={profile} pos={position.current} go={travel} close={close} />
+      )}
       {!invite && !b && panel === "bag" && (
         <Bag
+          stock={() => open("stock")}
           close={() => (fromCave ? show("dungeons") : close())}
           p={profile}
           wear={wear}
@@ -693,6 +746,9 @@ export default function Game() {
               {DUNGEONS[stage.id].name} · {stage.name}
               {!won ? " · Progression conservée" : ""}
             </p>
+          )}
+          {!stage && !match && !sameScreen && won && prize && (
+            <p className="fine">+1 {flora[drop(b.units[1].kind)]} · Provisions</p>
           )}
           {prize && <VictoryLoot prize={prize} wear={wear} profile={profile} />}
           {stage && prize?.completed && stage.id < 2 && prize.profile.clears[stage.id] === 1 && (

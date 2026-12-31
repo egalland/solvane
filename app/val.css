@@ -1,0 +1,866 @@
+.valArt,
+.season,
+.thread,
+.drift {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.valArt,
+.atlas,
+.compass .mini {
+  background: #a6be50 url(/val.webp) center / 100% 100% no-repeat;
+}
+.valArt {
+  filter: saturate(0.96);
+}
+.season {
+  background:
+    radial-gradient(ellipse 25% 35% at 75% 18%, #d1efffca 5%, #acdbfff0 25%, transparent 99%),
+    radial-gradient(ellipse 28% 26% at 74% 77%, #ff7b206b, transparent),
+    radial-gradient(ellipse 28% 25% at 21% 74%, #0ebcca66, transparent);
+  mix-blend-mode: color;
+}
+.thread polyline {
+  fill: none;
+  stroke: #fff8ce;
+  stroke-width: 2.1;
+  stroke-dasharray: 1.2 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1px #442500);
+  animation: march 0.65s linear infinite;
+}
+@keyframes march {
+  to {
+    stroke-dashoffset: -6.2;
+  }
+}
+.drift {
+  overflow: hidden;
+}
+.drift i {
+  background: #ffdae5;
+  box-shadow: 0 0 7px #fff5bb;
+  position: absolute;
+  top: -2%;
+  border-radius: 80% 6%;
+  width: 9px;
+  height: 7px;
+  animation: petals linear infinite;
+}
+.winds1 i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 3px #f4fc8f;
+  background: white;
+  animation-direction: reverse;
+}
+.winds2 i {
+  width: 6px;
+  height: 6px;
+  background: white;
+  border-radius: 50%;
+}
+.winds3 i {
+  background: #ffd13d;
+  box-shadow: 0 0 7px 2px orange;
+  width: 4px;
+  animation-direction: reverse;
+}
+@keyframes petals {
+  0% {
+    opacity: 0;
+  }
+  20%,
+  75% {
+    opacity: 0.9;
+  }
+  50% {
+    translate: 3vw 51dvh;
+    rotate: 268deg;
+  }
+  100% {
+    opacity: 0;
+    translate: -7vw 106dvh;
+    rotate: 540deg;
+  }
+}
+.valley .pawn {
+  --height: clamp(72px, min(8.7vw, 15vh), 155px);
+}
+.valley .wild:not(.citizen) {
+  --height: clamp(63px, min(7.7vw, 13.4vh), 145px);
+}
+.valley .beast0,
+.valley .beast1 {
+  --height: clamp(60px, min(6.7vw, 11.8vh), 131px);
+}
+.valley .tag {
+  white-space: nowrap;
+}
+.citizen .tag {
+  background: #143e41f2;
+  border: 1.5px solid #ffdc80;
+  color: #fff4cc;
+  padding: 5px 12px;
+  gap: 8px;
+}
+.citizen .tag em {
+  background: #ffcd50;
+  border-radius: 50%;
+  color: #51290b;
+  width: 20px;
+  line-height: 20px;
+  font-style: normal;
+  box-shadow: 0 1px 5px #503400;
+  animation: bob 1.65s ease infinite;
+}
+.citizen .tag em.hand {
+  background: #91ffca;
+  color: #185451;
+}
+.gemspot,
+.pin,
+.here {
+  position: absolute;
+  translate: -50% -50%;
+  box-shadow:
+    0 3px 4px #18211077,
+    0 0 0 2px #202921;
+  border: 2px solid #ffe49a;
+  border-radius: 50%;
+  background: #243637;
+  color: #fff0ba;
+  display: grid;
+  place-items: center;
+}
+.gemspot {
+  width: 41px;
+  height: 41px;
+}
+.tint0 {
+  --t: #ffdc5a;
+}
+.tint1 {
+  --t: #7de5ff;
+}
+.tint2 {
+  --t: #ff9752;
+}
+.gemspot.node {
+  color: var(--t);
+  background: #223734d9;
+  border-color: var(--t);
+  box-shadow:
+    0 0 0 2px #192c28,
+    0 5px 8px #19292770,
+    0 0 18px 4px var(--t);
+}
+.gemspot.node:before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1px solid var(--t);
+  border-radius: 50%;
+  animation: pulseVal 2.5s ease infinite;
+}
+@keyframes pulseVal {
+  0% {
+    scale: 0.75;
+  }
+  100% {
+    scale: 1.3;
+    opacity: 0;
+  }
+}
+.gemspot.gate {
+  width: 54px;
+  height: 54px;
+  box-shadow:
+    var(--edge),
+    0 0 18px 5px #74fce9;
+}
+.gemspot.gate b {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  white-space: nowrap;
+  background: #162b2de8;
+  border: 1px solid #f4d396;
+  border-radius: 9px;
+  padding: 4px 8px;
+}
+.gemspot:hover,
+.pin:hover {
+  scale: 1.16;
+  z-index: 102 !important;
+}
+.compass.radar {
+  border-radius: 19px;
+  width: clamp(166px, 15vw, 260px);
+  aspect-ratio: 1.5;
+  overflow: visible;
+}
+.compass .mini {
+  inset: 5px;
+  border-radius: 13px;
+  filter: saturate(0.84);
+}
+.compass .friend {
+  background: #fbd64a;
+  border-color: #fff8a0;
+}
+.openAtlas {
+  position: absolute;
+  bottom: calc(var(--g) + 1px);
+  left: calc(var(--g) + clamp(166px, 15vw, 260px) - 25px);
+  width: 43px;
+  height: 43px;
+}
+.place.region {
+  pointer-events: auto;
+  display: block;
+}
+.region span {
+  animation: appear 0.38s;
+}
+.roadbook,
+.potBadge {
+  position: absolute;
+  left: var(--g);
+  top: calc(var(--g) + 109px);
+  background: linear-gradient(130deg, #142c2fe8, #16292fe3);
+  border: 1.5px solid #fde199;
+  border-radius: 15px;
+  box-shadow:
+    0 3px 0 #38231598,
+    0 4px 13px #12262355;
+  display: flex;
+  align-items: center;
+}
+.journalBtn {
+  padding: 9px 13px;
+  gap: 9px;
+  color: #ffe4a3;
+  text-align: left;
+}
+.journalBtn b,
+.journalBtn small {
+  display: block;
+}
+.journalBtn b {
+  font: 800 1.1rem/1.2 var(--title);
+}
+.journalBtn small {
+  color: #ebf9eb;
+  line-height: 1.5;
+  font-size: 0.81rem;
+}
+.follow {
+  padding: 6px 12px;
+  border-left: 1px solid #ffffff47;
+  color: #94eadc;
+}
+.roadbook button:hover {
+  filter: brightness(1.3);
+}
+.potBadge {
+  top: calc(var(--g) + 182px);
+  padding: 4px 10px;
+  color: #9beedd;
+  font-size: 0.8rem;
+}
+.cartography,
+.journal {
+  width: min(94vw, 810px);
+}
+.atlas {
+  position: relative;
+  aspect-ratio: 1.5;
+  cursor: crosshair;
+  border-radius: 15px;
+  border: 2px solid #c0a266;
+}
+.atlas .thread polyline {
+  stroke-width: 6;
+  stroke-dasharray: 4 13;
+}
+.pin {
+  width: clamp(24px, 4vw, 48px);
+  aspect-ratio: 1;
+  z-index: 2;
+  overflow: hidden;
+}
+.pin .sprite {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pin.beast {
+  border-color: #ff9870;
+  background: #522d25;
+}
+.pin.node {
+  width: clamp(17px, 3vw, 30px);
+  color: #abefb1;
+  border-color: #9bd3aa;
+}
+.pin.node svg {
+  width: 72%;
+}
+.pin.folk {
+  background: #2c6559;
+}
+.pin.gate {
+  background: #582e65;
+}
+.pin[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 6px #f1b645;
+  z-index: 5;
+}
+.here {
+  width: 25px;
+  height: 25px;
+  background: #1f849d;
+  pointer-events: none;
+  z-index: 3;
+}
+.here svg {
+  width: 15px;
+}
+.legend {
+  text-align: center;
+  color: #c6dfd8;
+  margin-top: 12px;
+}
+.cartography footer {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.cartography footer small,
+.story small,
+.mix small,
+.scrolls small {
+  display: block;
+  color: #9ee3d6;
+}
+.talk,
+.stock {
+  width: min(535px, 95vw);
+}
+.story {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border-radius: 16px;
+  border: 1px solid #77918d;
+  padding: 15px;
+  background:
+    linear-gradient(90deg, #172e2e33, #142224dc 39%, #142224ef),
+    url(/glade.webp) 0% 50% / cover;
+}
+.story.art1 {
+  background-image: linear-gradient(90deg, #172e2e33, #142224e6 39%, #142224ef), url(/d1.webp);
+}
+.story.art2 {
+  background-image: linear-gradient(90deg, #172e2e33, #142224e6 39%, #142224ef), url(/d2.webp);
+}
+.story .sprite {
+  width: 32%;
+  height: auto;
+  max-height: 168px;
+  object-fit: contain;
+  animation: bob 4.5s ease infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.story p {
+  margin: 6px 0;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.story h3 {
+  margin: 5px 0;
+}
+.story small {
+  font-weight: 800;
+}
+.taskTitle,
+.qpay,
+.tasks > div,
+.engrave small,
+.ingredient {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.taskTitle {
+  margin: 18px 0 12px;
+  color: var(--gold);
+}
+.tasks > div {
+  margin: 6px 0;
+}
+.tasks span {
+  border: 1px solid currentColor;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.checked,
+.checked span {
+  color: #8fedd4;
+}
+.qpay {
+  margin: 16px 0 0;
+  background: #0e202567;
+  padding: 10px 12px;
+  border-radius: 13px;
+  color: var(--gold);
+  font-size: 0.9rem;
+}
+.qpay span {
+  margin-left: auto;
+  text-align: right;
+  font-size: 0.85rem;
+}
+.journals {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 22px;
+}
+.scrolls {
+  display: grid;
+  gap: 6px;
+}
+.scrolls button {
+  justify-content: start;
+  padding: 9px 10px;
+  border: 1px solid #6f8684;
+  border-radius: 12px;
+  background: #162e33;
+  text-align: left;
+  gap: 12px;
+}
+.scrolls b {
+  font: 800 1.06rem/1.18 var(--title);
+}
+.scrolls small {
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+.scrolls button[aria-pressed="true"] {
+  border-color: #f5d686;
+  background: linear-gradient(90deg, #655533, #383d36);
+}
+.scrolls span {
+  color: var(--gold);
+  border: 1px solid #c5a065;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  flex-shrink: 0;
+}
+.scrolls svg,
+.engrave svg {
+  width: 15px;
+}
+.questInfo .primary {
+  margin-top: 17px;
+}
+.packStock {
+  display: flex;
+  margin: -2px auto 16px;
+  font-size: 0.9rem;
+  min-height: 36px;
+  padding: 3px 20px;
+}
+.mix {
+  background: #12242988;
+  padding: 9px 13px;
+  border-radius: 14px;
+  border: 1px solid #647c78;
+  margin-top: 9px;
+}
+.mix .ingredient + div {
+  margin-top: 9px;
+  border-top: 1px solid #54716f;
+  padding-top: 9px;
+}
+.mix button {
+  margin-left: auto;
+  width: 102px;
+  min-height: 35px;
+  font-size: 0.87rem;
+  padding: 3px;
+}
+.mix svg {
+  color: var(--t);
+  width: 22px;
+}
+.engrave {
+  padding-top: 15px;
+}
+.engrave h3 {
+  font-size: 1.1rem;
+}
+.engrave small {
+  color: #e5e9d8;
+  line-height: 1.35;
+}
+.monsters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.monsters button {
+  width: 100%;
+  max-height: 80px;
+}
+.molten {
+  background: #992e17 !important;
+}
+.eruption {
+  animation: embers 1.4s infinite;
+}
+
+@media (max-width: 1050px) {
+  .roadbook {
+    top: calc(var(--g) + 87px);
+  }
+  .potBadge {
+    top: calc(var(--g) + 151px);
+  }
+  .journalBtn {
+    padding: 8px;
+  }
+  .journalBtn b {
+    font-size: 1rem;
+  }
+  .compass.radar {
+    width: 145px;
+  }
+  .openAtlas {
+    left: calc(var(--g) + 125px);
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 895px) {
+  .roadbook {
+    left: calc(var(--g) + 58px);
+    top: calc(var(--g) + 82px);
+  }
+  .journalBtn span,
+  .potBadge {
+    display: none;
+  }
+  .journalBtn {
+    padding: 9px;
+  }
+  .follow {
+    padding: 7px;
+  }
+}
+@media (max-width: 715px) {
+  .roadbook {
+    left: var(--g);
+    top: 81px;
+    flex-direction: column;
+    border-radius: 20px;
+  }
+  .follow {
+    border-left: 0;
+    border-top: 1px solid #708a83;
+    padding: 8px 5px;
+  }
+  .journalBtn svg,
+  .follow svg,
+  .openAtlas svg {
+    width: 19px;
+    height: 19px;
+  }
+  .compass.radar {
+    width: 108px;
+    bottom: calc(var(--size) + 69px);
+    border-radius: 13px;
+  }
+  .compass .mini {
+    inset: 3px;
+    border-radius: 8px;
+  }
+  .compass i {
+    width: 6px;
+    height: 6px;
+  }
+  .openAtlas {
+    left: calc(var(--g) + 91px);
+    bottom: calc(var(--size) + 65px);
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+  .valley .pawn {
+    --height: clamp(66px, 19vw, 84px);
+  }
+  .valley .wild:not(.citizen) {
+    --height: clamp(53px, 17vw, 74px);
+  }
+  .valley .tag,
+  .valley .hero .tag {
+    font-size: 0.75rem;
+  }
+  .gemspot {
+    width: 32px;
+    height: 32px;
+  }
+  .gemspot svg {
+    width: 19px;
+  }
+  .journals {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .scrolls {
+    grid-template-columns: 1fr 1fr;
+  }
+  .scrolls b {
+    font-size: 0.92rem;
+  }
+  .scrolls span {
+    display: none;
+  }
+  .scrolls button {
+    padding: 5px 7px;
+  }
+  .scrolls small {
+    font-size: 0.69rem;
+  }
+  .questInfo p {
+    font-size: 0.9rem;
+    margin: 10px 0;
+  }
+  .questInfo .story .sprite {
+    max-height: 74px;
+  }
+  .journal .inner,
+  .stock .inner,
+  .cartography .inner,
+  .talk .inner {
+    padding: 16px;
+  }
+  .stock p,
+  .mix,
+  .talk p,
+  .legend {
+    font-size: 0.86rem;
+  }
+  .mix small {
+    font-size: 0.76rem;
+  }
+  .mix button {
+    width: 78px;
+    font-size: 0.8rem;
+  }
+  .mix {
+    padding: 9px;
+  }
+  .story {
+    padding: 9px;
+    gap: 8px;
+  }
+  .story .sprite {
+    width: 29%;
+  }
+  .talk footer {
+    flex-wrap: wrap;
+  }
+  .cartography .primary,
+  .talk .primary,
+  .talk .secondary {
+    font-size: 0.85rem;
+    padding-inline: 12px;
+  }
+  .atlas .pin svg {
+    width: 70%;
+  }
+  .here {
+    width: 18px;
+    height: 18px;
+  }
+  .cartography h3 {
+    font-size: 1rem;
+  }
+  .cartography footer small {
+    font-size: 0.74rem;
+  }
+}
+@media (max-width: 430px) {
+  .region.place {
+    font-size: 16px;
+  }
+  .openAtlas {
+    left: calc(var(--g) + 86px);
+  }
+}
+@media (max-height: 628px) and (orientation: portrait) {
+  .compass.radar {
+    width: 82px;
+  }
+  .openAtlas {
+    bottom: calc(var(--size) + 128px);
+    left: var(--g);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .roadbook {
+    left: var(--g);
+    top: 72px;
+    flex-direction: row;
+  }
+  .follow {
+    border-top: 0;
+    border-left: 1px solid #708a83;
+    padding: 4px 8px;
+  }
+  .journalBtn {
+    padding: 7px;
+  }
+  .compass.radar {
+    bottom: 15px;
+    width: 95px;
+  }
+  .openAtlas {
+    bottom: 80px;
+    left: var(--g);
+    width: 32px;
+    height: 32px;
+  }
+  .valley .pawn,
+  .valley .wild:not(.citizen) {
+    --height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    display: none;
+  }
+}
+.frost {
+  position: absolute;
+  inset: 0;
+  background: url(/val.webp) center / 100% 100%;
+  filter: grayscale(0.8) sepia(0.13) brightness(1.13) hue-rotate(155deg);
+  mask-image: radial-gradient(ellipse 20% 27% at 73% 24%, black 16%, transparent 100%);
+  pointer-events: none;
+}
+.season {
+  opacity: 0.79;
+}
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.81rem;
+}
+.legend span:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #fff4b0;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: #34756c;
+}
+.legend span:nth-child(2):before {
+  background: #983f31;
+  border-color: #ff9870;
+}
+.legend span:nth-child(3):before {
+  background: #6e3b83;
+}
+.legend span:nth-child(4):before {
+  background: #112e2b;
+  border-color: #9bd3aa;
+}
+@media (max-width: 480px) {
+  .legend {
+    font-size: 0.68rem;
+    gap: 6px;
+  }
+  .legend span:before {
+    width: 7px;
+    height: 7px;
+    margin-right: 3px;
+  }
+}
+@media (max-width: 715px) and (orientation: portrait) {
+  .valley .tag {
+    font-size: 0.67rem;
+    padding: 4px 6px;
+  }
+  .valley .hero .tag {
+    font-size: 0.73rem;
+  }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  .valley .tag {
+    font-size: 0.68rem;
+  }
+  .compass.radar {
+    width: 84px;
+  }
+}
+@media (max-height: 540px) and (max-width: 704px) and (orientation: landscape) {
+  .place.region {
+    display: none;
+  }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  .roadbook {
+    flex-direction: row;
+    top: 76px;
+  }
+  .roadbook .follow {
+    border-left: 1px solid #718b88;
+    border-top: none;
+    padding: 2px 6px;
+  }
+  .roadbook .journalBtn {
+    padding: 7px;
+  }
+  .region.place {
+    left: 54%;
+    font-size: 14px;
+    top: 76px;
+  }
+  .region.place span {
+    padding: 6px 12px;
+  }
+  .bagTrigger {
+    top: 76px;
+  }
+}
+.eruption {
+  fill: #e7421ce0;
+  stroke: #ffd881;
+}
+@keyframes embers {
+  50% {
+    fill: #fb5a22b8;
+  }
+}

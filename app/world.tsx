@@ -1,85 +1,72 @@
 import { memo, useEffect, useRef, useState } from "react";
+import {
+  Crown,
+  Navigation,
+  Castle,
+  Flower2,
+  Gem,
+  Flame,
+  ScrollText,
+  Map as MapIcon,
+  Footprints,
+  FlaskConical,
+} from "lucide-react";
 import { KINDS, type Pos } from "@/lib/battle";
 import type { Player } from "@/lib/online";
-import { Figure, levels, vars, chime, type Settings, type Profile } from "./art";
-import { Crown, Navigation } from "lucide-react";
-const creatures = [
-  { x: 0.294, y: 0.657 },
-  { x: 0.366, y: 0.375 },
-  { x: 0.717, y: 0.692 },
-  { x: 0.658, y: 0.388 },
-];
-const clamp = (a: number, b: number, x: number) => Math.max(a, Math.min(b, x));
-const at = (p: Pos) => ({ left: p.x * 100 + "%", top: p.y * 100 + "%" });
-export const origin = { x: 0.49, y: 0.544 };
-function walkable(x: number, y: number): Pos {
-  if (x < 0.18 && y > 0.385 && y < 0.555)
-    return { x: Math.max(0.052, x), y: clamp(0.431, 0.473, y) + Math.max(0, 0.15 - x) * 0.28 };
-  return {
-    x: clamp(0.191, 0.861, x),
-    y: clamp(x > 0.76 ? 0.352 : 0.261, 0.839 - 0.58 * Math.max(0, x - 0.72), y),
-  };
-}
-const Fireflies = memo(function Fireflies() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    let frame = 0,
-      tick = -100;
-    const c = canvas.current!,
-      g = c.getContext("2d")!;
-    const dot = (x: number, y: number, r: number, light: string) => {
-      const sh = g.createRadialGradient(x, y, 0, x, y, r);
-      sh.addColorStop(0, light);
-      sh.addColorStop(1, "transparent");
-      g.fillStyle = sh;
-      g.fillRect(x - r, y - r, 2 * r, 2 * r);
-    };
-    function draw(time: number) {
-      frame = requestAnimationFrame(draw);
-      if (time - tick < 32 || document.hidden) return;
-      tick = time;
-      const t = time * 0.001;
-      g.clearRect(0, 0, 1672, 941);
-      g.globalCompositeOperation = "lighter";
-      const mobile = c.clientWidth / c.clientHeight <= 0.8;
-      g.globalAlpha = 0.27 + 0.1 * Math.sin(t * 2);
-      dot(375, mobile ? 162 : 122, 107, "#41faff");
-      dot(1269, 175, 54, "#ffb32f");
-      dot(1532, 198, 66, "#ffab25");
-      for (let i = 0; i < 60; i++) {
-        const a = 1 + i * 930.42 + t * 0.37,
-          b = (i * 37.24 + t * 11) % 895;
-        const x = 45 + ((i * 113.17) % 1500) + 26 * Math.sin(a),
-          y = 930 - b;
-        g.globalAlpha = 0.5 * Math.pow(Math.sin(a * 1.6), 4);
-        dot(x, y, 8, "#ffbd50");
-        g.fillStyle = "#fffdba";
-        g.beginPath();
-        g.arc(x, y, 1.3 + (i % 6) / 5, 0, 6.29);
-        g.fill();
-      }
-      for (let i = 0; i < 29; i++) {
-        const p = i * 53.92 + t * 1.92,
-          l = i % 3,
-          x = (mobile ? [18, 10, 5] : [61, 30, 34])[l] + ((i * 81.3) % 73) + Math.sin(p) * 3,
-          y = [280, 531, 623][l] + ((i * 157.2) % 89);
-        g.globalAlpha = Math.pow(Math.abs(Math.cos(p)), 8) * 0.83;
-        dot(x, y, 9, "#94ecff");
-        g.fillStyle = "#fff";
-        g.fillRect(x - 5, y, 10, 1.7);
-        g.fillRect(x, y - 2, 1.3, 5);
-      }
-    }
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, []);
+import { DUNGEONS } from "@/lib/adventure";
+import {
+  beasts,
+  critters,
+  folk,
+  portals,
+  harvest,
+  names,
+  flora,
+  home,
+  dist,
+  land,
+  trail,
+  zones,
+  zone,
+  objective,
+  current,
+  ready,
+  quests,
+  bottles,
+  type Spot,
+} from "@/lib/vale";
+import { Figure, Sheet, vars, chime, type Settings, type Profile } from "./art";
+export const origin = home;
+export const nodes = [Flower2, Gem, Flame];
+export const ranks = [1, 3, 5, 8, 4, 8, 12];
+const inside = (a: number, b: number, x: number) => Math.max(a, Math.min(x, b));
+const at = (p: Pos) => ({ left: p.x / 12 + "%", top: p.y / 8 + "%" });
+export const facing = (p: Spot) =>
+  p.type === "node"
+    ? flora[Math.floor(p.i / 3)]
+    : p.type === "folk"
+      ? names[p.i]
+      : p.type === "gate"
+        ? DUNGEONS[p.i].name
+        : KINDS[beasts[p.i]].name;
+const Weather = memo(function Weather({ region }: { region: number }) {
   return (
-    <>
-      <div className="rays" />
-      <canvas ref={canvas} width="1672" height="941" className="fireflies" />
-    </>
+    <div className={"drift winds" + region}>
+      {Array.from({ length: 28 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: ((i * 37) % 100) + "%",
+            animationDelay: -i * 0.91 + "s",
+            animationDuration: 6 + (i % 7) + "s",
+          }}
+        />
+      ))}
+    </div>
   );
 });
+
+export type Guide = React.MutableRefObject<((to: Spot | Pos) => void) | null>;
 type Props = {
   profile: Profile;
   settings: Settings;
@@ -87,211 +74,282 @@ type Props = {
   players: Player[];
   position: React.MutableRefObject<Pos>;
   open: (id: string) => void;
-  choose: (k: number) => void;
+  visit: (s: Spot) => void;
   invite: (p: Player) => void;
+  guide: Guide;
+  savePos: (p: Pos) => void;
 };
-export function Glade({ profile, settings, paused, players, position, open, choose, invite }: Props) {
-  const ground = useRef<HTMLDivElement>(null);
-  const [size, resize] = useState([1366, 768]);
-  const [loc, set] = useState(position.current),
-    [goal, to] = useState<Pos | null>(null),
-    [face, turn] = useState(false);
-  const [walking, step] = useState(false);
-  const keys = useRef(new Set<string>());
-  const [pan, scroll] = useState<number | null>(null);
-  // En cas d’arrivée simultanée, décaler les silhouettes sans changer les coordonnées partagées.
-  const portrait = size[0] <= size[1] * 0.8;
-  const w = portrait ? size[0] : Math.max(size[0], size[1] * 1.12),
-    h = Math.max(size[1], size[0] / 2.17);
-  const occupied = [loc, ...creatures];
-  const visible = players.map((player) => {
-    let p: Pos = player;
-    for (
-      let j = 0;
-      j < 20 &&
-      occupied.some(
-        (q) =>
-          Math.abs(p.x - q.x) * w < Math.min(122, w * 0.11 + 45) &&
-          Math.abs(p.y - q.y) * h < Math.min(138, h * 0.136),
-      );
-      j++
-    ) {
-      const a = 2.4 * j,
-        r = 1 + Math.floor(j / 6) * 0.6;
-      p = walkable(
-        player.x + Math.cos(a) * r * (portrait ? 0.28 : 0.12),
-        player.y + Math.sin(a) * r * 0.18,
-      );
-    }
-    occupied.push(p);
-    return { ...player, ...p };
-  });
-  const grip = useRef<{ x: number; y: number; p: number } | null>(null);
-  const ox = clamp(0, w - size[0], pan ?? loc.x * w - size[0] / 2);
-  const oy = clamp(0, h - size[1], loc.y * h - size[1] * 0.54);
-  function go(x: number, y: number) {
-    scroll(null);
-    to(walkable(x, y));
+function iconOf(t: Spot) {
+  if (t.type === "node") return nodes[Math.floor(t.i / 3)];
+  return t.type === "gate" ? Castle : ScrollText;
+}
+export function Glade({
+  profile,
+  settings,
+  paused,
+  players,
+  position,
+  open,
+  invite,
+  guide,
+  visit,
+  savePos,
+}: Props) {
+  const [size, resize] = useState([1366, 768]),
+    [loc, set] = useState(position.current),
+    [face, turn] = useState(false),
+    [walking, step] = useState(false);
+  const [goal, mark] = useState<Pos | null>(null);
+  const path = useRef<Pos[]>([]),
+    target = useRef<Spot | null>(null),
+    keys = useRef(new Set<string>());
+  const ref = useRef({ visit, savePos });
+  ref.current = { visit, savePos };
+  const w = Math.max(size[0] * 2.33, Math.min(size[0] * 3.94, size[1] * 3.35)),
+    h = (w * 2) / 3,
+    scale = w / 1200;
+  const region = zone(loc),
+    offsetX = inside(0, w - size[0], loc.x * scale - size[0] * 0.5),
+    offsetY = inside(0, h - size[1], loc.y * scale - size[1] * 0.54);
+  const mapPt = (x: number, y: number) => ({ x: (x + offsetX) / scale, y: (y + offsetY) / scale });
+  const j = profile.journal,
+    track = j.track,
+    task = objective(profile, track);
+  function go(dest: Pos | Spot) {
+    const s = "type" in dest ? dest : null;
+    path.current = trail(position.current, dest);
+    target.current = s;
+    mark(path.current.at(-1) ?? null);
     if (settings.noise) chime("move");
   }
+  guide.current = go;
   useEffect(() => {
-    const fit = () => {
-      resize([window.innerWidth, window.innerHeight]);
-      scroll(null);
-    };
+    const fit = () => resize([innerWidth, innerHeight]);
     fit();
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
+    const persist = () => ref.current.savePos(position.current);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("pagehide", persist);
+      persist();
+    };
+  }, [position]);
   useEffect(() => {
+    if (paused) {
+      keys.current.clear();
+      path.current = [];
+      target.current = null;
+      mark(null);
+      step(false);
+      ref.current.savePos(position.current);
+      return;
+    }
+    let last = performance.now(),
+      frame = 0,
+      moving = false,
+      lastPersist = 0;
+    const stop = () => keys.current.clear();
     const down = (e: KeyboardEvent) => {
+      const s = e.key.toLowerCase();
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
-        !paused &&
-        ["arrowleft", "arrowup", "arrowright", "arrowdown", "z", "q", "s", "d", "w", "a"].includes(
-          e.key.toLowerCase(),
-        )
+        [
+          "arrowleft",
+          "arrowright",
+          "arrowup",
+          "arrowdown",
+          "z",
+          "q",
+          "s",
+          "d",
+          "w",
+          "a",
+          "escape",
+        ].includes(s)
       ) {
         e.preventDefault();
-        keys.current.add(e.key.toLowerCase());
-        scroll(null);
-        to(null);
+        path.current = [];
+        target.current = null;
+        mark(null);
+        keys.current.add(s);
       }
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
-    const stop = () => keys.current.clear();
-    if (paused) {
-      stop();
-      to(null);
-      step(false);
-    }
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", stop);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", stop);
-    };
-  }, [paused]);
-  useEffect(() => {
-    if (paused) return;
-    let frame = 0,
-      last = performance.now(),
-      moving = false;
-    const loop = (t: number) => {
+    function loop(time: number) {
       frame = requestAnimationFrame(loop);
-      const dt = clamp(0, 45, t - last);
-      last = t;
+      const dt = inside(0, 55, time - last);
+      last = time;
       const k = keys.current,
-        prev = position.current;
-      const held = (...keys: string[]) => Number(keys.some((x) => k.has(x)));
+        prev = position.current,
+        goal = path.current[0],
+        spot = target.current;
+      const held = (...letters: string[]) => +letters.some((x) => k.has(x));
       let dx = held("d", "arrowright") - held("q", "a", "arrowleft"),
         dy = held("s", "arrowdown") - held("z", "w", "arrowup");
       if (!goal && !dx && !dy) {
         if (moving) {
           step(false);
           moving = false;
+          ref.current.savePos(prev);
         }
         return;
       }
-      const speed = dt * 0.00024 * Math.max(w, h * 1.1);
+      const speed = dt * (goal && dist(prev, goal) > 180 ? 0.265 : 0.153);
       if (goal) {
-        const target =
-          (goal.x < 0.18 && prev.x > 0.194) || (prev.x < 0.18 && goal.x >= 0.18)
-            ? { x: 0.19, y: 0.456 }
-            : goal;
-        dx = (target.x - prev.x) * w;
-        dy = (target.y - prev.y) * h;
-        if (target === goal && Math.hypot(dx, dy) <= speed) {
-          to(null);
+        dx = goal.x - prev.x;
+        dy = goal.y - prev.y;
+        if (
+          path.current.length === 1 &&
+          spot &&
+          dist(prev, spot) < (spot.type === "node" ? 30 : Math.max(66, 102 / scale))
+        ) {
+          target.current = null;
+          path.current = [];
+          mark(null);
           step(false);
           moving = false;
-          position.current = goal;
-          set(goal);
+          ref.current.savePos(prev);
+          ref.current.visit(spot);
+          return;
+        }
+        if (Math.hypot(dx, dy) <= speed) {
+          path.current.shift();
+          if (!path.current.length) mark(null);
+          position.current = { x: goal.x, y: goal.y };
+          set(position.current);
           return;
         }
       }
-      const f = Math.min(goal ? 1 : Infinity, speed / (Math.hypot(dx, dy) || 1));
-      const next = walkable(prev.x + (dx * f) / w, prev.y + (dy * f) / h);
-      if (goal && next.x === prev.x && next.y === prev.y && dt > 0) {
-        to(null);
-        step(false);
-        return;
+      const delta = speed / (Math.hypot(dx, dy) || 1);
+      const next = { x: prev.x + delta * dx, y: prev.y + delta * dy };
+      if (!land(next)) {
+        if (land({ x: next.x, y: prev.y })) next.y = prev.y;
+        else if (land({ y: next.y, x: prev.x })) next.x = prev.x;
+        else {
+          path.current = [];
+          mark(null);
+          step(false);
+          moving = false;
+          return;
+        }
       }
       if (Math.abs(dx) > 0.01) turn(dx < 0);
       if (!moving) step(true);
       moving = true;
       position.current = next;
       set(next);
-    };
+      if (time - lastPersist > 850) {
+        lastPersist = time;
+        ref.current.savePos(next);
+      }
+    }
     frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
-  }, [goal, w, h, paused, position]);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", stop);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", stop);
+    };
+  }, [paused, position, scale]);
+  const shown = [...folk, ...critters, ...portals, ...harvest.filter((p) => !j.found.includes(p.i))];
+  const occupied: Pos[] = [loc, ...shown];
+  const visible = players.map((p) => {
+    const a = { x: p.x * 1200, y: p.y * 800 };
+    let v = a;
+    for (let r = 1; r < 22 && occupied.some((o) => dist(o, v) < 44); r++) {
+      const x = a.x + Math.cos(r * 2.4) * (48 + 3 * r),
+        y = a.y + Math.sin(r * 2.4) * (40 + 3 * r);
+      if (land({ x, y })) v = { x, y };
+    }
+    occupied.push(v);
+    return { ...p, ...v };
+  });
+  const selected = target.current ?? task.target;
+  const grip = useRef<Pos | null>(null);
   return (
     <>
       <div
-        className="ground"
-        ref={ground}
-        style={{ width: w, height: h, transform: "translate3d(" + -ox + "px," + -oy + "px,0)" }}
+        className="ground valley"
+        style={{ width: w, height: h, transform: "translate3d(" + -offsetX + "px," + -offsetY + "px,0)" }}
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest("button")) return;
-          grip.current = { x: e.clientX, y: e.clientY, p: ox };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const d = grip.current;
-          if (d && w > size[0] && Math.abs(e.clientX - d.x) > 6)
-            scroll(clamp(0, w - size[0], d.p + d.x - e.clientX));
+          if (!(e.target as HTMLElement).closest("button")) grip.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerCancel={() => (grip.current = null)}
         onPointerUp={(e) => {
-          const d = grip.current;
+          const a = grip.current;
           grip.current = null;
-          if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10)
-            go((e.clientX + ox) / w, (e.clientY + oy) / h);
+          if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 14) go(mapPt(e.clientX, e.clientY));
         }}
       >
-        <div className="landscape" />
-        {settings.fx && <Fireflies />}
-        <button
-          className="landmark arch"
-          title="Portail des donjons"
-          aria-label="Portail des donjons"
-          onClick={() => open("dungeons")}
-        />
-        <button
-          className="landmark lodge"
-          title="Maison des héros"
-          aria-label="Maison des héros"
-          onClick={() => open("edit")}
-        />
-        {goal && <span className="mark" style={at(goal)} />}
-        {creatures.map((p, i) => (
-          <button
-            key={i}
-            style={
-              { ...at(p), zIndex: Math.round(p.y * 100), "--delay": -i * 1.46 + "s" } as React.CSSProperties
-            }
-            className={"pawn wild beast" + i}
-            onClick={() => choose(i + 6)}
-            aria-label={"Affronter " + KINDS[i + 6].name}
-          >
-            <span className="shade" />
-            <span className="feet" />
-            <span className="model">
-              <Figure k={i + 6} />
-            </span>
-            <span className={"tag " + (!settings.tags ? "hide" : "")}>
-              <b>{KINDS[i + 6].name}</b>
-              <small>Niv. {levels[i]}</small>
-            </span>
-          </button>
-        ))}
+        <div className="valArt" />
+        <div className="frost" />
+        <div className="season" />
+        {goal && (
+          <>
+            <svg viewBox="0 0 1200 800" className="thread">
+              <polyline points={[loc, ...path.current].map((p) => p.x + "," + p.y).join(" ")} />
+            </svg>
+            <span className="mark" style={at(goal)} />
+          </>
+        )}
+        {shown.map((p) => {
+          const { type, i } = p,
+            name = facing(p),
+            npc = type === "folk",
+            beast = type === "beast",
+            Icon = iconOf(p);
+          const id = npc ? current(profile, i) : 0,
+            hand = npc && j.missions[id] === 1 && ready(profile, id);
+          const style = { ...at(p), zIndex: Math.round(p.y / 8), ...vars({ "--delay": -i * 1.35 + "s" }) };
+          return npc || beast ? (
+            <button
+              key={type + i}
+              style={style}
+              className={"pawn wild " + (npc ? "citizen" : "beast" + i)}
+              aria-label={(npc ? "Parler à " : "Affronter ") + name}
+              onClick={() => go(p)}
+            >
+              <span className="shade" />
+              <span className="feet" />
+              <span className="model">
+                <Figure k={npc ? 19 + i : beasts[i]} />
+              </span>
+              <span className={"tag " + (!settings.tags && !npc ? "hide" : "")}>
+                <b>{name}</b>
+                {npc ? (
+                  <em className={hand ? "hand" : ""}>
+                    {j.missions[id] === 2 ? "✓" : hand ? "?" : j.missions[id] === 1 ? "…" : "!"}
+                  </em>
+                ) : (
+                  <small>Niv. {ranks[i]}</small>
+                )}
+              </span>
+            </button>
+          ) : (
+            <button
+              key={type + i}
+              style={style}
+              title={name}
+              onClick={() => go(p)}
+              aria-label={(type === "node" ? "Cueillir " : "Entrer dans ") + name}
+              className={
+                "gemspot " + type + " tint" + Math.floor(i / 3) + (p === selected ? " chosen" : "")
+              }
+            >
+              <Icon />
+              {type === "gate" && <b>{name}</b>}
+            </button>
+          );
+        })}
         {visible.map((p) => (
           <button
             key={p.id}
             className="pawn peer"
-            style={{ ...at(p), zIndex: Math.round(p.y * 100) + 1 }}
+            style={{ ...at(p), zIndex: 1 + Math.round(p.y / 8) }}
             onClick={() => invite(p)}
           >
             <span className="shade" />
@@ -307,7 +365,7 @@ export function Glade({ profile, settings, paused, players, position, open, choo
         ))}
         <div
           className={"pawn hero " + (walking ? "walking " : "") + (face ? "flipped" : "")}
-          style={{ ...at(loc), zIndex: Math.round(loc.y * 100) }}
+          style={{ ...at(loc), zIndex: Math.round(loc.y / 8) }}
         >
           <span className="shade" />
           <span className="aura" />
@@ -316,24 +374,68 @@ export function Glade({ profile, settings, paused, players, position, open, choo
             <Figure k={profile.cls} h={profile.hue} />
           </span>
           <span className="tag">
-            <Crown size={15} strokeWidth={2.2} fill="currentColor" />
+            <Crown size={15} fill="currentColor" />
             {profile.name}
           </span>
         </div>
       </div>
+      {settings.fx && <Weather region={region} key={region} />}
       <div className="vignette" />
       <button
-        className="radar"
+        className="place region"
+        aria-label="Carte du Val"
+        onClick={() => open("atlas")}
+        title="Carte du Val (M)"
+      >
+        <span key={region}>{zones[region]}</span>
+        <i />
+      </button>
+      <div className="roadbook">
+        <button
+          className="journalBtn"
+          aria-label="Journal de quêtes"
+          onClick={() => open("journal")}
+          title="Journal de quêtes (L)"
+        >
+          <ScrollText />
+          <span>
+            <b>{task.done ? "Le Val apaisé" : quests[track].title}</b>
+            <small>{task.label}</small>
+          </span>
+        </button>
+        {!task.done && (
+          <button
+            className="follow"
+            title="Rejoindre l’objectif"
+            aria-label="Rejoindre l’objectif"
+            onClick={() => go(task.target)}
+          >
+            <Footprints />
+          </button>
+        )}
+      </div>
+      {j.drink >= 0 && (
+        <button className="potBadge" onClick={() => open("stock")}>
+          <FlaskConical size={17} />
+          {bottles[j.drink]}
+        </button>
+      )}
+      <button
+        className="radar compass"
+        title="Clique pour te déplacer"
         aria-label="Mini-carte · se déplacer"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          go((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+          go({ x: ((e.clientX - r.left) / r.width) * 1200, y: ((e.clientY - r.top) / r.height) * 800 });
         }}
       >
         <span className="mini" />
         <span className="north">N</span>
-        {creatures.map((p, i) => (
-          <i style={at(p)} key={i} />
+        {critters.map((p, i) => (
+          <i key={i} style={at(p)} />
+        ))}
+        {folk.map((p, i) => (
+          <i key={i} className="friend" style={at(p)} />
         ))}
         {visible.map((p) => (
           <i style={at(p)} key={p.id} className="blue" />
@@ -341,14 +443,99 @@ export function Glade({ profile, settings, paused, players, position, open, choo
         <Navigation
           style={{ ...at(loc), transform: "translate(-50%,-50%) rotate(" + (face ? -106 : 10) + "deg)" }}
           fill="#fff9cd"
-          size={17}
+          size={18}
           stroke="#402818"
           strokeWidth={2.2}
         />
         <strong>
-          {Math.round((loc.x - 0.49) * 48)}, {Math.round((loc.y - 0.54) * 30)}
+          {Math.round(loc.x / 10)}, {Math.round(loc.y / 10)}
         </strong>
       </button>
+      <button className="openAtlas circle" aria-label="Ouvrir la carte" onClick={() => open("atlas")}>
+        <MapIcon />
+      </button>
     </>
+  );
+}
+export function Atlas({
+  p,
+  pos,
+  close,
+  go,
+}: {
+  p: Profile;
+  pos: Pos;
+  close: () => void;
+  go: (s: Spot | Pos) => void;
+}) {
+  const [dest, pick] = useState<Spot | Pos>(objective(p, p.journal.track).target);
+  const label = "type" in dest ? facing(dest) : "Point libre";
+  return (
+    <Sheet title="Carte du Val" close={close} style="cartography">
+      <div
+        className="atlas"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const point = trail(pos, {
+            x: ((e.clientX - r.left) / r.width) * 1200,
+            y: ((e.clientY - r.top) / r.height) * 800,
+          }).at(-1);
+          if (point) pick(point);
+        }}
+      >
+        <svg viewBox="0 0 1200 800" className="thread">
+          <polyline points={[pos, ...trail(pos, dest)].map((a) => a.x + "," + a.y).join(" ")} />
+        </svg>
+        {[...folk, ...portals, ...critters, ...harvest.filter((a) => !p.journal.found.includes(a.i))].map(
+          (s) => {
+            const Icon = iconOf(s);
+            return (
+              <button
+                key={s.type + s.i}
+                aria-label={facing(s)}
+                title={facing(s)}
+                aria-pressed={s === dest}
+                style={at(s)}
+                className={"pin " + s.type}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  pick(s);
+                }}
+              >
+                {s.type === "beast" ? (
+                  <Figure k={beasts[s.i]} />
+                ) : s.type === "folk" ? (
+                  <Figure k={s.i + 19} />
+                ) : (
+                  <Icon />
+                )}
+              </button>
+            );
+          },
+        )}
+        <span style={at(pos)} className="here">
+          <Navigation fill="white" />
+        </span>
+        {!("type" in dest) && <span className="mark" style={at(dest)} />}
+      </div>
+      <div className="legend">
+        <span>Habitants</span>
+        <span>Monstres</span>
+        <span>Donjons</span>
+        <span>Ressources</span>
+      </div>
+      <footer>
+        <div>
+          <h3>{label}</h3>
+          <small>
+            {zones[zone(dest)]} · {Math.ceil(dist(pos, dest) / 10)} pas
+          </small>
+        </div>
+        <button className="primary" onClick={() => go(dest)}>
+          <Footprints />
+          S’y rendre
+        </button>
+      </footer>
+    </Sheet>
   );
 }

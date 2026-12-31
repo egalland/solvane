@@ -1,4 +1,26 @@
-# Équilibrage de Solvane V2
+# Équilibrage de Solvane III
+
+## Les monstres du Val
+
+Lancer les deux tests avec Node 24 pour reproduire les 468 combats contre les nouveaux monstres et les 108 combats des neuf campagnes.
+
+```sh
+node --test tests/wild.test.ts tests/val.test.ts
+```
+
+Le test de chasse oppose les neuf classes à chacun des trois monstres sur quatre terrains et avec quatre profils de bonus. Chaque cellule donne les victoires du héros sur 36 essais. La colonne « Départ » utilise le premier ensemble d’équipement. Les deux colonnes suivantes correspondent aux bonus définis dans `tests/wild.test.ts`.
+
+| Monstre | Sans bonus | Départ | Intermédiaire | Avancé |
+| --- | ---: | ---: | ---: | ---: |
+| Moussard | 36 | 36 | 36 | 36 |
+| Frimas | 33 | 36 | 36 | 36 |
+| Caldrin | 27 | 33 | 36 | 36 |
+
+L’IA du héros sort de la zone de lave si elle allait terminer son tour dessus et s’il lui reste assez de PM. Dans une série supplémentaire de 36 combats sans équipement ni esquive volontaire, elle gagne seulement trois fois contre Caldrin. La zone dangereuse apparaît en rouge dans l’arène. Moussard récupère des PV pour chaque PA non dépensé après les spores. Le premier coup porté au contact de Frimas brise sa protection sans réduire les dégâts.
+
+Le test de campagne joue les trois chasses et les neuf salles avec chaque classe, en équipant le butin et en consommant une fiole avant chaque chasse. Les neuf parcours ont abouti et les six quêtes ont été validées pour chaque héros. Les anciennes rencontres sont contrôlées séparément par les séries ci-dessous. Ces simulations déterministes vérifient la progression et les effets tactiques. Elles ne mesurent pas la difficulté ressentie par une personne.
+
+## Référence des combats et duels de la V2
 
 ## Reproduire les mesures
 

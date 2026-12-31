@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Solvane II · Clairière d’Ambre",
+  title: "Solvane III · Le Val d’Ambre",
   description:
-    "Choisis parmi neuf héros, explore trois donjons et défie les autres joueurs en combat tactique au tour par tour.",
+    "Explore quatre régions, rencontre les habitants du Val, combats les monstres et défie les autres joueurs en duel tactique.",
   icons: { icon: "/favicon.svg" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

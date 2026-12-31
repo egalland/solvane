@@ -54,7 +54,7 @@ const legal = (b: Battle) => {
 };
 
 test("Chaque classe et chaque monstre a des sorts jouables, à coût exact", () => {
-  assert.equal(KINDS.length, 16);
+  assert.equal(KINDS.length, 19);
   KINDS.forEach((k, i) => {
     if (isHero(i)) assert.equal(k.spells.length, 5);
     k.spells.forEach((s, j) => {

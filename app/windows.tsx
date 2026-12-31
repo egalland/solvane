@@ -1,3 +1,5 @@
+import { beasts, xpWild, drop, flora } from "@/lib/vale";
+import { ranks } from "./world";
 import { useState } from "react";
 import {
   Check,
@@ -27,8 +29,6 @@ import {
   Figure,
   SymbolArt,
   people,
-  reward,
-  levels,
   lv,
   type Look,
   type Profile,
@@ -197,16 +197,13 @@ export function Duel({
     <Sheet title="Défier un joueur" close={close}>
       <div className="intro">
         <Users />
-        <h3>Dans la clairière</h3>
+        <h3>Dans le Val</h3>
         <span className="count">{online ? peers.length : "Hors ligne"}</span>
       </div>
       {!online ? (
         <p>Connexion au serveur en cours. Tu peux déjà jouer à deux sur cet écran.</p>
       ) : !peers.length ? (
-        <p>
-          Tu es seul dans la clairière. Un ami qui a accès au site peut te rejoindre en ouvrant le même
-          lien.
-        </p>
+        <p>Tu es seul dans le Val. Un ami qui a accès au site peut te rejoindre en ouvrant le même lien.</p>
       ) : (
         <div className="roster">
           {peers.map((p) => (
@@ -274,36 +271,41 @@ export function Monsters({
   play,
   close,
 }: Exit & { profile: Profile; choice: number; choose: (k: number) => void; play: (k: number) => void }) {
-  const k = KINDS[choice];
+  const k = KINDS[choice],
+    n = beasts.indexOf(choice),
+    wins = [...profile.wins, ...profile.journal.hunts];
   return (
     <Sheet title="Bestiaire" close={close}>
       <div className="monsters">
-        {KINDS.slice(6, 10).map((m, i) => (
-          <button
-            className={choice === i + 6 ? "sel" : ""}
-            aria-label={m.name}
-            key={i}
-            onClick={() => choose(i + 6)}
-          >
-            <Figure k={i + 6} />
-            {profile.wins[i] > 0 && <Check />}
-          </button>
-        ))}
+        {beasts
+          .map((i) => KINDS[i])
+          .map((m, i) => (
+            <button
+              className={choice === beasts[i] ? "sel" : ""}
+              aria-label={m.name}
+              key={i}
+              onClick={() => choose(beasts[i])}
+            >
+              <Figure k={beasts[i]} />
+              {wins[i] > 0 && <Check />}
+            </button>
+          ))}
       </div>
       <div className="subhead">
         <h3>{k.name}</h3>
-        <span>Niv. {levels[choice - 6]}</span>
+        <span>Niv. {ranks[n]}</span>
         <strong>
           <Heart size={15} fill="currentColor" />
           {k.hp} PV
         </strong>
       </div>
       <p>{k.desc}</p>
+      <small>Butin · {flora[drop(choice)]}</small>
       <div className="previewStats">
         <span>{k.role}</span>
-        <span>+{reward[choice - 6]} XP</span>
+        <span>+{xpWild[n]} XP</span>
         <span>
-          {profile.wins[choice - 6]} victoire{profile.wins[choice - 6] > 1 ? "s" : ""}
+          {wins[n]} victoire{wins[n] > 1 ? "s" : ""}
         </span>
       </div>
       <footer>
@@ -394,7 +396,20 @@ export function Help({ close }: Exit) {
         <p>
           <MousePointer2 />
           <b>Explore.</b> Clique au sol, sur la mini-carte ou utilise les flèches et ZQSD. Touche ton
-          portrait pour créer ton héros. La touche I ouvre le sac, J les donjons.
+          portrait pour créer ton héros. M ouvre la carte, L le journal, R les provisions. La touche I ouvre
+          le sac, J les donjons.
+        </p>
+        <p>
+          <Swords />
+          <b>Accepte une quête.</b> Parle à Sauge au bourg, à Ornik dans les cols ou à Yara près de la
+          forge. Le bouton avec les empreintes te guide vers l’objectif. Reviens voir le personnage pour
+          récupérer ton gain.
+        </p>
+        <p>
+          <Heart />
+          <b>Prépare tes fioles.</b> Ramasse les ressources brillantes au sol ou gagne-les contre les
+          monstres du Val. Dans le sac, ouvre Provisions, prépare une fiole puis choisis Utiliser. Elle
+          servira au prochain combat en solo.
         </p>
         <p>
           <Swords />
