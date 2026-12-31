@@ -12,8 +12,10 @@ import {
   Settings,
   BookOpenText,
   PawPrint,
+  Castle,
+  Backpack,
 } from "lucide-react";
-import { KINDS, act, ai, createBattle, type Action, type Battle } from "@/lib/battle";
+import { KINDS, isHero, act, ai, createBattle, type Action, type Battle } from "@/lib/battle";
 import { sync, type World, type Player, type Command } from "@/lib/online";
 import {
   chime,
@@ -23,7 +25,6 @@ import {
   SpellBar,
   Countdown,
   lv,
-  reward,
   type Profile,
   type Look,
   type Settings as Prefs,
@@ -31,10 +32,27 @@ import {
 import { Creator, Options, Help, Duel, Monsters, Grimoire } from "./windows";
 import { Glade, origin } from "./world";
 import { Arena } from "./arena";
-const base: Profile = { cls: 1, hue: 0, name: "Kaël", xp: 0, wins: [0, 0, 0, 0] };
+import { Bag, Dungeons, VictoryLoot, type RoomId } from "./voyage";
+import {
+  DUNGEONS,
+  bonuses,
+  dungeonBattle,
+  equip,
+  loadProfile,
+  resolveFight,
+  unlocked,
+  type Reward,
+  type Encounter,
+} from "@/lib/adventure";
+import "./v2.css";
+const base: Profile = loadProfile(null);
 const initial: Prefs = { noise: false, fx: true, tags: true };
 const guest: Look = { cls: 0, hue: 0, name: "Lyria" };
-const localKey = "solvane-hero-v1";
+const localKey = "solvane-hero-v2";
+function saved(): Profile {
+  const old = read("solvane-hero-v1", base);
+  return loadProfile(read(localKey, old) ?? old);
+}
 function read<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
@@ -62,6 +80,14 @@ export default function Game() {
     [second, guestLook] = useState(guest);
   const [notice, announce] = useState(""),
     [result, display] = useState(false);
+  const [chapter, bookAt] = useState(0),
+    [room, setRoom] = useState<RoomId | null>(null);
+  const [prize, give] = useState<Reward | null>(null),
+    [fromCave, back] = useState(false);
+  const [round, newRound] = useState(0);
+  const resumed = useRef(false),
+    dismissed = useRef(""),
+    lastSync = useRef(0);
   const timer = useRef(0),
     position = useRef(origin),
     waiting = useRef(false),
@@ -70,14 +96,30 @@ export default function Game() {
     invite = world?.invite,
     peers = world?.players ?? [];
   const b = match?.battle ?? offline;
-  const sameScreen = !!(offline && offline.units[1].kind < 6 && !match);
+  const sameScreen = !!(offline && isHero(offline.units[1].kind) && !match);
   const side = match ? match.side : sameScreen ? offline!.active : 0;
   const looks = match?.players ?? [profile, second];
   const mode = world?.match?.id ?? (offline ? "local" : "map");
   const win = b?.winner,
     won = win === side;
   const info = KINDS[profile.cls];
-  const xp = offline && !sameScreen ? reward[offline.units[1].kind - 6] : 65;
+  const stats = bonuses(profile);
+  const maxHp = info.hp + stats.hp;
+  const stage = !match && room ? { ...room, name: DUNGEONS[room.id].rooms[room.room].name } : undefined;
+  function latest() {
+    const local = read<Profile | null>(localKey, null);
+    return local
+      ? { ...loadProfile(local), cls: profile.cls, hue: profile.hue, name: profile.name }
+      : profile;
+  }
+  function wear(id: number) {
+    assign(equip(latest(), id));
+    if (prefs.noise) chime("tap");
+  }
+  function explore(id: number) {
+    bookAt(id);
+    open("dungeons");
+  }
   function toast(text: string) {
     window.clearTimeout(timer.current);
     announce(text);
@@ -85,12 +127,15 @@ export default function Game() {
   }
   const close = () => show("");
   function open(id: string) {
+    if (id === "bag") back(false);
     show(id);
     if (prefs.noise) chime("tap");
   }
-  function assign(p: Profile) {
+  function assign(p: Profile, appearance = false) {
     setProfile(p);
-    write(localKey, p);
+    // Chaque onglet garde son héros. Seul le créateur remplace l’apparence enregistrée.
+    const look = appearance ? p : saved();
+    write(localKey, { ...p, cls: look.cls, name: look.name, hue: look.hue });
   }
   function configure(next: Prefs) {
     settings(next);
@@ -98,15 +143,25 @@ export default function Game() {
     if (next.noise) chime("tap");
   }
   useEffect(() => {
-    const p = read(localKey, base);
-    if (KINDS[p.cls] && p.cls < 6 && p.name && Array.isArray(p.wins)) setProfile(p);
+    const p = saved();
+    setProfile(p);
+    bookAt(p.clears[1] > 0 ? 2 : p.clears[0] > 0 ? 1 : 0);
+    const reconcile = (e: StorageEvent) => {
+      if (e.key !== localKey || !e.newValue) return;
+      const other = loadProfile(e.newValue);
+      setProfile((prev) => ({ ...other, name: prev.name, hue: prev.hue, cls: prev.cls }));
+    };
+    window.addEventListener("storage", reconcile);
     settings(
       read("solvane-prefs", { ...initial, fx: !matchMedia("(prefers-reduced-motion: reduce)").matches }),
     );
     load(true);
     const fs = () => zoom(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", fs);
-    return () => document.removeEventListener("fullscreenchange", fs);
+    return () => {
+      document.removeEventListener("fullscreenchange", fs);
+      window.removeEventListener("storage", reconcile);
+    };
   }, []);
   const current = useRef({ profile, offline, world });
   current.current = { profile, offline, world };
@@ -119,10 +174,28 @@ export default function Game() {
     }
     const { profile: p, offline: off, world: old } = current.current;
     try {
-      const next = await sync(
-        { name: p.name, cls: p.cls, hue: p.hue, level: lv(p.xp), ...position.current, busy: !!off },
-        command,
-      );
+      const avatar = {
+        name: p.name,
+        cls: p.cls,
+        hue: p.hue,
+        level: lv(p.xp),
+        ...position.current,
+        busy: !!off,
+      };
+      let next = await sync(avatar, command);
+      if (poll && dismissed.current) {
+        if (next.match?.id === dismissed.current && next.match.battle.winner !== null)
+          next = await sync(avatar, { type: "leave", id: dismissed.current });
+        dismissed.current = "";
+      }
+      if (next.match && current.current.offline) {
+        fight(null);
+        setRoom(null);
+        display(false);
+        give(null);
+      }
+      if (next.invite && current.current.offline) return;
+      lastSync.current = performance.now();
       update(next);
       status(true);
       if ((next.match && !old?.match) || (next.invite && !old?.invite)) {
@@ -133,8 +206,18 @@ export default function Game() {
         toast("Défi refusé, annulé ou expiré.");
     } catch (e) {
       if (poll) status(false);
-      else toast((e as Error).message);
+      else if (
+        command.type === "leave" &&
+        old?.match?.id === command.id &&
+        old.match.battle.winner !== null
+      ) {
+        dismissed.current = command.id;
+        update({ ...old, match: null });
+        status(false);
+        toast("Retour sur la carte. Synchronisation à la reconnexion.");
+      } else toast((e as Error).message);
     } finally {
+      resumed.current = true;
       if (!poll) {
         waiting.current = false;
         lock(false);
@@ -160,13 +243,50 @@ export default function Game() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [ready, mode, profile, prefs.noise]);
+  useEffect(() => {
+    if (!invite || !world || connected) return;
+    const id = invite.id;
+    const timer = window.setTimeout(
+      () => {
+        update((cur) => (cur?.invite?.id === id ? { ...cur, invite: null } : cur));
+        toast("Défi expiré. Connexion interrompue.");
+      },
+      Math.max(0, invite.deadline - world.now - (performance.now() - lastSync.current)),
+    );
+    return () => window.clearTimeout(timer);
+  }, [invite, world, connected]);
+  function venture(id: number) {
+    if (!resumed.current) return toast("Vérification du dernier duel…");
+    if (invite || match || busy) return;
+    const p = latest();
+    if (!unlocked(p, id)) return;
+    const battle = dungeonBattle(p, id);
+    close();
+    bookAt(id);
+    setRoom({ id, room: p.rooms[id] });
+    lastReward.current = "";
+    display(false);
+    give(null);
+    guestLook({ name: battle.units[1].name, cls: battle.units[1].kind, hue: 0 });
+    newRound((i) => i + 1);
+    fight(battle);
+  }
   function start(other: Look) {
+    if (!resumed.current) return toast("Vérification du dernier duel…");
     if (invite || match || busy) return;
     close();
     guestLook(other);
+    setRoom(null);
+    give(null);
     lastReward.current = "";
     display(false);
-    fight(createBattle({ name: profile.name, kind: profile.cls }, { name: other.name, kind: other.cls }));
+    newRound((i) => i + 1);
+    fight(
+      createBattle(
+        { name: profile.name, kind: profile.cls, bonus: isHero(other.cls) ? undefined : bonuses(profile) },
+        { name: other.name, kind: other.cls },
+      ),
+    );
   }
   function submit(a: Action) {
     if (!b || busy) return;
@@ -191,17 +311,29 @@ export default function Game() {
       return;
     }
     close();
-    if (!sameScreen && won && lastReward.current !== mode) {
+    if (!sameScreen && lastReward.current !== mode) {
       lastReward.current = mode;
       const history = read<string[]>("solvane-results", []);
-      if (!match || !history.includes(mode)) {
-        assign({
-          ...profile,
-          xp: profile.xp + xp,
-          wins: profile.wins.map((n, i) => n + Number(!match && b.units[1].kind === i + 6)),
-        });
-        if (match) write("solvane-results", [mode, ...history.slice(0, 20)]);
-      }
+      const receipt = match ? mode + ":" + match.side : mode;
+      const already =
+        match && Array.isArray(history) && (history.includes(receipt) || (won && history.includes(mode)));
+      if (!already) {
+        const encounter: Encounter = match
+          ? { type: "pvp" }
+          : room
+            ? { type: "dungeon", ...room }
+            : { type: "wild", kind: b.units[1].kind };
+        const p = latest();
+        if (encounter.type === "dungeon" && encounter.room !== p.rooms[encounter.id]) {
+          toast("Salle déjà validée dans un autre onglet.");
+        } else {
+          const reward = resolveFight(p, encounter, won);
+          assign(reward.profile);
+          give(reward);
+          if (match)
+            write("solvane-results", [receipt, ...(Array.isArray(history) ? history.slice(0, 20) : [])]);
+        }
+      } else give(null);
     }
     const t = setTimeout(() => {
       display(true);
@@ -217,6 +349,8 @@ export default function Game() {
         readAt(+e.code.slice(-1) - 1);
         open("book");
       }
+      if (e.key.toLowerCase() === "i") open("bag");
+      if (e.key.toLowerCase() === "j") open("dungeons");
       if (e.key.toLowerCase() === "p") open("edit");
       if (e.key.toLowerCase() === "g") open("book");
       if (e.key.toLowerCase() === "b") open("monsters");
@@ -280,13 +414,21 @@ export default function Game() {
                 <i />
                 <span>
                   <Heart size={12} fill="currentColor" />
-                  {info.hp} / {info.hp}
+                  {maxHp} / {maxHp}
                 </span>
               </div>
               <div className="exp" title={(profile.xp % 100) + " / 100 XP"}>
                 <i style={{ width: (profile.xp % 100) + "%" }} />
               </div>
             </div>
+          </button>
+          <button
+            className="bagTrigger circle"
+            title="Équipement (I)"
+            aria-label="Équipement"
+            onClick={() => open("bag")}
+          >
+            <Backpack />
           </button>
           <div className="place">
             <span>Clairière d’Ambre</span>
@@ -339,6 +481,7 @@ export default function Game() {
             <SpellBar
               k={profile.cls}
               chosen={-1}
+              damage={stats.damage}
               select={(i) => {
                 readAt(i);
                 open("book");
@@ -353,6 +496,15 @@ export default function Game() {
               <PawPrint />
             </button>
           </div>
+          <button
+            className="duel explore"
+            title="Donjons (J)"
+            aria-label="Donjons"
+            onClick={() => open("dungeons")}
+          >
+            <Castle />
+            Donjons
+          </button>
           <button className="duel" onClick={() => open("duel")}>
             <Swords />
             Défier
@@ -360,8 +512,9 @@ export default function Game() {
         </>
       ) : (
         <Arena
-          key={mode}
+          key={match ? mode : round}
           b={b}
+          dungeon={stage}
           side={side}
           local={sameScreen}
           looks={looks}
@@ -380,9 +533,30 @@ export default function Game() {
           {notice}
         </div>
       )}
+      {!invite && !b && panel === "bag" && (
+        <Bag
+          close={() => (fromCave ? show("dungeons") : close())}
+          p={profile}
+          wear={wear}
+          explore={explore}
+        />
+      )}
+      {!invite && !b && panel === "dungeons" && (
+        <Dungeons
+          p={profile}
+          close={close}
+          id={chapter}
+          select={bookAt}
+          play={venture}
+          bag={() => {
+            back(true);
+            show("bag");
+          }}
+        />
+      )}
       {!invite && !b && (panel === "edit" || panel === "guest") && (
         <Creator
-          base={panel === "guest" ? (second.cls < 6 ? second : guest) : profile}
+          base={panel === "guest" ? (isHero(second.cls) ? second : guest) : profile}
           guest={panel === "guest"}
           close={close}
           save={(a) => {
@@ -390,7 +564,7 @@ export default function Game() {
               start(a);
               return;
             }
-            assign({ ...profile, ...a });
+            assign({ ...latest(), name: a.name, cls: a.cls, hue: a.hue }, true);
             close();
           }}
         />
@@ -489,7 +663,17 @@ export default function Game() {
       )}
       {b && result && win != null && (
         <Sheet
-          title={sameScreen ? b.units[win].name + " remporte le duel" : won ? "Victoire !" : "Défaite"}
+          title={
+            sameScreen
+              ? b.units[win].name + " remporte le duel"
+              : won
+                ? prize?.completed
+                  ? "Donjon conquis !"
+                  : stage
+                    ? "Salle franchie !"
+                    : "Victoire !"
+                : "Défaite"
+          }
           fixed
           close={close}
           style="outcome"
@@ -499,23 +683,55 @@ export default function Game() {
           <p>
             {b.log[b.log.length - 1]} · {b.turn} tour{b.turn > 1 ? "s" : ""}
           </p>
-          {!sameScreen && won && (
+          {!sameScreen && won && prize && (
             <strong>
-              +{xp} XP · Niveau {lv(profile.xp)}
+              +{prize.xp} XP · {prize.levelUp ? "Niveau atteint" : "Niveau"} {lv(profile.xp)}
             </strong>
           )}
+          {stage && (
+            <p className="fine">
+              {DUNGEONS[stage.id].name} · {stage.name}
+              {!won ? " · Progression conservée" : ""}
+            </p>
+          )}
+          {prize && <VictoryLoot prize={prize} wear={wear} profile={profile} />}
+          {stage && prize?.completed && stage.id < 2 && prize.profile.clears[stage.id] === 1 && (
+            <p className="fine">Débloqué · {DUNGEONS[stage.id + 1].name}</p>
+          )}
           <footer>
-            {!match && (
+            {!match && !stage && (
               <button className="secondary" onClick={() => start(second)}>
                 Rejouer
               </button>
             )}
+            {stage &&
+              (prize?.completed ? (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    fight(null);
+                    setRoom(null);
+                    explore(Math.min(2, stage.id + 1));
+                  }}
+                >
+                  Donjons
+                </button>
+              ) : (
+                <button className="primary" onClick={() => venture(stage.id)}>
+                  {won ? "Salle suivante" : "Réessayer"}
+                </button>
+              ))}
             <button
               disabled={busy}
-              className="primary"
+              className={stage ? "secondary" : "primary"}
               onClick={() => {
                 if (match) void send({ type: "leave", id: match.id });
-                else fight(null);
+                else {
+                  if (stage && prize?.completed) bookAt(Math.min(2, stage.id + 1));
+                  fight(null);
+                  setRoom(null);
+                  give(null);
+                }
               }}
             >
               Retour à la carte

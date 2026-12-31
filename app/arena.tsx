@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   KINDS,
+  spellInfo,
   moves,
   targets,
   path,
@@ -31,6 +32,7 @@ function Status({ actor, a, right, on }: { actor: Fighter; a: Look; right: boole
           </span>
         </div>
         <div className="conditions">
+          {!!actor.damage && <span title="Dégâts supplémentaires par frappe">+{actor.damage} DGT</span>}
           {actor.shield > 0 && (
             <span>
               <Shield size={14} />
@@ -46,6 +48,7 @@ function Status({ actor, a, right, on }: { actor: Fighter; a: Look; right: boole
 }
 type Props = {
   b: Battle;
+  dungeon?: { id: number; room: number; name: string };
   side: number;
   local: boolean;
   looks: Look[];
@@ -61,6 +64,7 @@ type Props = {
 type Effect = { id: number; from: Pos; dest: Pos; color: string; gains: number[]; spell: string };
 export function Arena({
   b,
+  dungeon,
   side,
   local,
   looks,
@@ -189,17 +193,25 @@ export function Arena({
           : "Cases vertes pour avancer · Sélectionne un sort pour viser";
   return (
     <section
-      className="arena"
+      className={"arena " + (dungeon ? "underground cave" + dungeon.id : "")}
       onContextMenu={(e) => {
         e.preventDefault();
         pick(-1);
       }}
     >
-      <div className="landscape" />
+      <div
+        className="landscape"
+        style={dungeon ? { backgroundImage: "url(/d" + dungeon.id + ".webp)" } : undefined}
+      />
       <div className="battleTint" />
       <Status actor={b.units[0]} a={looks[0]} right={false} on={b.active === 0} />
       <Status actor={b.units[1]} a={looks[1]} right on={b.active === 1} />
       <div className="turnbanner plate">
+        {dungeon && (
+          <span className="roomName">
+            {dungeon.room + 1}/3 · {dungeon.name}
+          </span>
+        )}
         <small>
           Tour {b.turn}
           {deadline && (
@@ -248,7 +260,13 @@ export function Arena({
           />
           <path d="M0 253L450 500.5L900 253" fill="none" stroke="#596b32" strokeWidth="8" />
           <g clipPath="url(#turf)" pointerEvents="none">
-            <image href="/grass.webp" width="900" height="495" preserveAspectRatio="xMidYMid slice" />
+            <image
+              className="stoneFloor"
+              href="/grass.webp"
+              width="900"
+              height="495"
+              preserveAspectRatio="xMidYMid slice"
+            />
             <rect width="900" height="495" fill="url(#sun)" />
           </g>
           {points.map((p, i) => {
@@ -297,7 +315,7 @@ export function Arena({
                   strokeOpacity={ok ? 1 : 0.72}
                   strokeWidth={ok ? 1.8 : 1.2}
                 />
-                {wall && <use href="#rock" pointerEvents="none" />}
+                {wall && <use className="terrainRock" href="#rock" pointerEvents="none" />}
                 {way && !focus && <circle r="4" fill="#5f8129" />}
               </g>
             );
@@ -380,6 +398,7 @@ export function Arena({
           </div>
           <SpellBar
             k={self.kind}
+            damage={self.damage ?? 0}
             chosen={chosen}
             cd={self.cd}
             ap={self.ap}
@@ -399,7 +418,7 @@ export function Arena({
         <span className="battlehint">{msg || "Tour de " + active.name}</span>
         {s && (
           <div className="chosen" onClick={() => pick(-1)}>
-            <Info s={s} />
+            <Info s={spellInfo(s, self.damage ?? 0)} />
           </div>
         )}
       </div>

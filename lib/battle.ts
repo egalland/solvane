@@ -11,6 +11,10 @@ export type Fighter = Pos & {
   power: number;
   slow: number;
   cd: number[];
+  /** Dégâts fixes d'équipement, absents sur un duel V1 déjà en cours. */
+  damage?: number;
+  /** Protection du second joueur, conservée jusqu’à absorption. */
+  opening?: number;
 };
 export type Battle = {
   units: [Fighter, Fighter];
@@ -39,6 +43,12 @@ type Effects = {
   execute?: boolean;
   crush?: boolean;
   ambush?: boolean;
+  rewind?: boolean;
+  consumeSlow?: number;
+  sacrifice?: number;
+  fury?: number;
+  sweetSpot?: number;
+  collision?: number;
 };
 export type Spell = Effects & {
   name: string;
@@ -74,6 +84,12 @@ function spell(
   if (target === "empty") parts.push("Téléportation sur une case libre");
   if (fx.charge) parts.push("Bond au contact");
   if (damage) parts.push(damage + " dégâts");
+  if (fx.rewind) parts.push("réduit de 1 tour les autres recharges");
+  if (fx.consumeSlow) parts.push("+" + fx.consumeSlow + " en consommant le ralentissement");
+  if (fx.sacrifice) parts.push("sacrifie " + fx.sacrifice + " PV sans passer sous 1");
+  if (fx.fury) parts.push("+" + fx.fury + " à 50 % de tes PV ou moins");
+  if (fx.sweetSpot) parts.push("+" + fx.sweetSpot + " à exactement 2 cases");
+  if (fx.collision) parts.push("+" + fx.collision + " si la poussée est bloquée");
   if (fx.execute) parts.push("+8 si la cible a 40 % de ses PV ou moins");
   if (fx.ambush) parts.push("+8 si la cible a au moins 75 % de ses PV");
   if (fx.crush) parts.push("+6 sous bouclier");
@@ -101,14 +117,26 @@ function spell(
   };
 }
 
+/** Présenter les dégâts de base, bonus fixe inclus, sans toucher au catalogue partagé. */
+export function spellInfo(s: Spell, bonusDamage = 0): Spell {
+  if (!s.damage || !bonusDamage) return s;
+  const damage = s.damage + bonusDamage;
+  return { ...s, damage, desc: s.desc.replace(s.damage + " dégâts", damage + " dégâts") };
+}
+
+// Les indices 6 à 9 sont ceux des monstres d’origine, y compris dans les sauvegardes.
+export const OPENING_SHIELD = 10;
+export const HEROES = [0, 1, 2, 3, 4, 5, 10, 11, 12];
+export const isHero = (k: number) => HEROES.includes(k);
+
 export const KINDS: Kind[] = [
   {
     name: "Sylvarc",
     role: "Archer",
-    hp: 96,
+    hp: 106,
     desc: "Garde tes distances. Ralentis ta cible, puis tire par-dessus les rochers.",
     spells: [
-      spell("Trait de pin", "BowArrow", "#85d75a", 2, 1, 6, 8),
+      spell("Trait de pin", "BowArrow", "#85d75a", 2, 1, 6, 9),
       spell("Rafale", "Wind", "#48cdb1", 3, 2, 6, 13, 1, { push: 2 }),
       spell("Ronces vives", "Sprout", "#b6d84b", 3, 1, 5, 12, 2, { slow: 2 }),
       spell("Pas de brume", "Feather", "#7ebff5", 2, 1, 3, 0, 2, { arc: true }),
@@ -118,10 +146,10 @@ export const KINDS: Kind[] = [
   {
     name: "Héliant",
     role: "Épéiste",
-    hp: 107,
+    hp: 103,
     desc: "Bondis au contact et charge ta lame de lumière pour achever les ennemis affaiblis.",
     spells: [
-      spell("Taille ardente", "Sword", "#f19744", 2, 1, 1, 11),
+      spell("Taille ardente", "Sword", "#f19744", 2, 1, 1, 10),
       spell("Percée solaire", "Zap", "#ffcc52", 3, 1, 4, 14, 1, { charge: true }),
       spell("Halo", "Sun", "#ffe28a", 2, 0, 0, 0, 2, { power: 4, shield: 6 }),
       spell("Lasso de feu", "Lasso", "#ef7351", 3, 1, 4, 12, 1, { push: -2 }),
@@ -131,7 +159,7 @@ export const KINDS: Kind[] = [
   {
     name: "Écumeur",
     role: "Mage",
-    hp: 99,
+    hp: 110,
     desc: "Bouscule les positions avec la marée et récupère tes forces à chaque siphon.",
     spells: [
       spell("Jet d’écume", "Droplet", "#5bcce9", 2, 1, 4, 9),
@@ -144,7 +172,7 @@ export const KINDS: Kind[] = [
   {
     name: "Noctule",
     role: "Roublard",
-    hp: 95,
+    hp: 90,
     desc: "Traverse les ombres, frappe fort dès l’ouverture et finis ta cible au poignard.",
     spells: [
       spell("Croc noir", "Sword", "#b492ef", 2, 1, 1, 11),
@@ -157,7 +185,7 @@ export const KINDS: Kind[] = [
   {
     name: "Bastion",
     role: "Gardien",
-    hp: 111,
+    hp: 104,
     desc: "Attire les fuyards. Protège-toi avec le granit pour renforcer ton coup de marteau.",
     spells: [
       spell("Poing de silex", "HandFist", "#d2bd85", 2, 1, 2, 10),
@@ -170,7 +198,7 @@ export const KINDS: Kind[] = [
   {
     name: "Floréale",
     role: "Guérisseuse",
-    hp: 92,
+    hp: 97,
     desc: "Entrave ton adversaire et profite du répit pour te soigner ou affûter tes épines.",
     spells: [
       spell("Épine", "Leaf", "#84d06d", 2, 1, 5, 9),
@@ -222,31 +250,121 @@ export const KINDS: Kind[] = [
       spell("Quartz", "Gem", "#7bdcd2", 3, 0, 0, 0, 2, { shield: 10 }),
     ],
   },
+  {
+    name: "Méridienne",
+    role: "Horlogère",
+    hp: 106,
+    desc: "Ralentis ton adversaire, puis choisis entre le garder à distance et libérer les dégâts de Minuit.",
+    spells: [
+      spell("Aiguille d’or", "Timer", "#efbd58", 2, 1, 5, 9),
+      spell("Sables figés", "Hourglass", "#8fd9e6", 2, 1, 5, 8, 2, { slow: 2 }),
+      spell("À rebours", "History", "#f7af52", 2, 0, 0, 0, 2, { rewind: true, shield: 8 }),
+      spell("Contretemps", "Orbit", "#b799ed", 3, 1, 4, 12, 1, { swap: true, slow: 1 }),
+      spell("Minuit", "MoonStar", "#b9a2ff", 4, 1, 6, 17, 1, { arc: true, consumeSlow: 8 }),
+    ],
+  },
+  {
+    name: "Brasail",
+    role: "Pyromancien",
+    hp: 105,
+    desc: "Sacrifie une part de tes PV pour renforcer ton prochain coup. Fournaise frappe plus fort à mi-vie.",
+    spells: [
+      spell("Étincelle", "Spark", "#ffcb4b", 2, 1, 4, 9),
+      spell("Dîme de braise", "Droplets", "#fd7557", 2, 0, 0, 0, 2, { sacrifice: 6, power: 17 }),
+      spell("Ailes de cendre", "Feather", "#fb834c", 3, 1, 4, 13, 1, { charge: true, shield: 4 }),
+      spell("Mue", "Shield", "#ffae6d", 3, 0, 0, 0, 2, { heal: 9, shield: 7 }),
+      spell("Fournaise", "Flame", "#ff6044", 4, 1, 3, 19, 1, { fury: 9 }),
+    ],
+  },
+  {
+    name: "Alizée",
+    role: "Lancière",
+    hp: 87,
+    desc: "Garde deux cases d’écart pour frapper de la pointe. Repousse ta cible contre un mur ou une roche.",
+    spells: [
+      spell("Pointe d’azur", "Spear", "#76caff", 2, 1, 2, 9, 0, { sweetSpot: 1 }),
+      spell("Bourrasque", "Wind", "#92f2ea", 3, 1, 4, 12, 1, { push: 2, collision: 6 }),
+      spell("Envol", "Feather", "#b5dfff", 2, 1, 4, 0, 2, { arc: true, power: 5 }),
+      spell("Piqué", "MoveDown", "#8bb6fe", 3, 1, 5, 14, 1, { charge: true }),
+      spell("Œil du cyclone", "Tornado", "#87dfff", 4, 1, 3, 19, 1, {
+        sweetSpot: 6,
+        push: 1,
+        collision: 4,
+      }),
+    ],
+  },
+  {
+    name: "Roi Batrac",
+    role: "Boss",
+    hp: 98,
+    desc: "Sa langue t’attire à portée de ses mâchoires. Garde un moyen de bondir hors de sa portée.",
+    spells: [
+      spell("Langue royale", "Lasso", "#89ce62", 3, 1, 5, 9, 1, { push: -3 }),
+      spell("Croque-mouche", "Crown", "#f3ce68", 3, 1, 1, 12, 0, { heal: 3 }),
+      spell("Pluie vaseuse", "CloudRain", "#a9cb55", 3, 1, 4, 10, 2, { arc: true, slow: 1 }),
+    ],
+  },
+  {
+    name: "Sélénide",
+    role: "Boss",
+    hp: 112,
+    desc: "Cette reine tisse une toile de cristal. Ses crocs brisent les liens pour infliger des dégâts supplémentaires.",
+    spells: [
+      spell("Fil de lune", "Orbit", "#e7b5ff", 2, 1, 6, 7, 1, { slow: 2 }),
+      spell("Crocs de verre", "Gem", "#9d81ff", 4, 1, 3, 17, 0, { consumeSlow: 6 }),
+      spell("Soie d’améthyste", "Shield", "#ad68df", 2, 0, 0, 0, 2, { shield: 10, power: 3 }),
+      spell("Dard de quartz", "Zap", "#e78efb", 2, 1, 5, 8, 0, { arc: true }),
+    ],
+  },
+  {
+    name: "Varkhos",
+    role: "Boss",
+    hp: 148,
+    desc: "Le dragon s’enrage à mi-vie. Évite les parois pour ne pas subir le choc de sa queue.",
+    spells: [
+      spell("Souffle de lave", "Flame", "#ff9153", 3, 1, 5, 14, 1, { fury: 6 }),
+      spell("Fouet de basalte", "Wind", "#ed6956", 3, 1, 2, 14, 1, { push: 3, collision: 6 }),
+      spell("Pluie de scories", "CloudRain", "#fbb754", 3, 1, 5, 12, 0, { arc: true }),
+      spell("Serres de feu", "Swords", "#ffae45", 3, 1, 4, 14, 1, { charge: true }),
+    ],
+  },
 ];
 
-type Entrant = Pick<Fighter, "name" | "kind">;
+export type Bonus = { hp?: number; damage?: number; shield?: number; power?: number; mp?: number };
+type Entrant = Pick<Fighter, "name" | "kind"> & { bonus?: Bonus };
 function newUnit(p: Entrant, x: number, y: number): Fighter {
   if (!p || typeof p.name !== "string" || !Number.isInteger(p.kind) || !KINDS[p.kind])
     throw new Error("Combattant invalide.");
   const k = KINDS[p.kind];
+  const { hp = 0, mp = 0, power = 0, shield = 0, damage = 0 } = p.bonus ?? {};
+  if (![hp, mp, power, shield, damage].every((n) => Number.isSafeInteger(n) && n >= 0))
+    throw new Error("Bonus invalide.");
   return {
     name: p.name,
     kind: p.kind,
     x,
     y,
-    maxHp: k.hp,
-    hp: k.hp,
+    maxHp: k.hp + hp,
+    hp: k.hp + hp,
     ap: MAX_AP,
-    mp: MAX_MP,
-    shield: 0,
+    mp: MAX_MP + mp,
+    shield,
     slow: 0,
-    power: 0,
+    power,
+    damage,
     cd: k.spells.map(() => 0),
   };
 }
 export function createBattle(a: Entrant, b: Entrant): Battle {
+  const pvp = isHero(a?.kind) && isHero(b?.kind);
+  if (pvp) {
+    a = { name: a.name, kind: a.kind };
+    b = { name: b.name, kind: b.kind };
+  }
+  const second = newUnit(b, 6, 2);
+  if (pvp) second.shield = second.opening = OPENING_SHIELD;
   return {
-    units: [newUnit(a, 2, 6), newUnit(b, 6, 2)],
+    units: [newUnit(a, 2, 6), second],
     blocks: [
       { x: 1, y: 4 },
       { x: 4, y: 1 },
@@ -350,12 +468,16 @@ function displace(b: Battle, u: Fighter, v: Fighter, distance: number) {
       x: v.x + (horizontal ? Math.sign(dx * distance) : 0),
       y: v.y + (horizontal ? 0 : Math.sign(dy * distance)),
     };
-    if (!free(b, destination)) break;
+    if (!free(b, destination)) return true;
     Object.assign(v, destination);
   }
+  return false;
 }
 function powerOf(u: Fighter, v: Fighter, s: Spell) {
-  let d = s.damage + u.power;
+  let d = s.damage + u.power + (u.damage ?? 0);
+  if (s.fury && u.hp * 2 <= u.maxHp) d += s.fury;
+  if (s.sweetSpot && dist(u, v) === 2) d += s.sweetSpot;
+  if (s.consumeSlow && v.slow > 0) d += s.consumeSlow;
   if (s.ambush && v.hp * 4 >= v.maxHp * 3) d += 8;
   if (s.execute && v.hp * 5 <= v.maxHp * 2) d += 8;
   if (s.crush && u.shield > 0) d += 6;
@@ -384,12 +506,30 @@ function cast(b: Battle, i: number, at: Pos) {
       .sort((a, z) => dist(a, u) - dist(z, u))[0];
     Object.assign(u, cell);
   }
+  if (s.rewind) {
+    u.cd = u.cd.map((n, j) => (i === j ? n : Math.max(0, n - 1)));
+    results.push("recharges réduites");
+  }
+  if (s.sacrifice) {
+    const cost = Math.min(u.hp - 1, s.sacrifice);
+    u.hp -= cost;
+    results.push("sacrifice de " + cost + " PV");
+  }
   if (s.damage) {
-    const hit = powerOf(u, v, s);
+    let hit = powerOf(u, v, s);
+    if (s.consumeSlow && v.slow > 0) {
+      v.slow = 0;
+      results.push("ralentissement consommé");
+    }
+    if (s.push && displace(b, u, v, s.push) && s.collision) {
+      hit += s.collision;
+      results.push("collision");
+    }
     const absorbed = Math.min(v.shield, hit);
     const hurt = Math.min(v.hp, hit - absorbed);
     u.power = 0;
     v.shield -= absorbed;
+    if (v.opening) v.opening = Math.max(0, v.opening - absorbed);
     v.hp -= hurt;
     if (hurt) results.push("−" + hurt + " PV");
     if (absorbed) results.push("−" + absorbed + " de bouclier");
@@ -399,7 +539,6 @@ function cast(b: Battle, i: number, at: Pos) {
     Object.assign(u, pos(v));
     Object.assign(v, start);
   }
-  if (s.push) displace(b, u, v, s.push);
   if (s.slow) {
     v.slow = Math.min(MAX_MP, v.slow + s.slow);
     results.push("−" + s.slow + " PM");
@@ -457,9 +596,9 @@ export function act(before: Battle, side: number, action: Action): Battle {
       b.active = 1 - side;
       b.turn++;
       v.ap = MAX_AP;
-      v.mp = MAX_MP - v.slow;
+      v.mp = Math.max(0, (b.turn === 2 ? v.mp : MAX_MP) - v.slow);
       v.slow = 0;
-      v.shield = 0;
+      v.shield = v.opening ?? 0;
       v.cd = v.cd.map((n) => Math.max(0, n - 1));
       b.log.push("Au tour de " + v.name + ".");
       break;
@@ -485,7 +624,7 @@ function bestCast(b: Battle): Plan {
     let candidates = targets(b, i);
     if (s.target === "empty") {
       // Un seul point d'arrivée tactique à évaluer pour chaque téléportation.
-      const melee = u.kind === 3;
+      const melee = u.kind === 3 || u.kind === 12;
       candidates = candidates.sort((a, z) => (melee ? 1 : -1) * (dist(a, v) - dist(z, v))).slice(0, 1);
     }
     for (const p of candidates) {
@@ -521,7 +660,9 @@ export function ai(b: Battle): Action {
   );
   for (const p of moves(b)) {
     const action: Action = { type: "move", ...pos(p) };
-    const after = act(b, side, action);
+    // Les cases sont déjà validées par moves. Éviter de refaire tout le parcours ici.
+    const after: Battle = { ...b, units: [b.units[0], b.units[1]] };
+    after.units[side] = { ...u, x: p.x, y: p.y, mp: u.mp - p.cost };
     const future = bestCast(after);
     // Une avancée sans gain offensif sert à contourner les obstacles ou à rompre la distance.
     const advance = old - steps(p);

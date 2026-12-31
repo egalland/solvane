@@ -17,7 +17,8 @@ import {
   Sparkles,
   Tags,
 } from "lucide-react";
-import { KINDS } from "@/lib/battle";
+import { KINDS, HEROES, spellInfo } from "@/lib/battle";
+import { bonuses } from "@/lib/adventure";
 import type { World, Player } from "@/lib/online";
 import {
   Sheet,
@@ -101,19 +102,21 @@ export function Creator({
             </div>
             <h4>Peuple et classe</h4>
             <div className="classes">
-              {KINDS.slice(0, 6).map((c, j) => (
+              {HEROES.map((j) => (
                 <button
                   type="button"
                   key={j}
                   className={a.cls === j ? "sel" : ""}
-                  aria-label={c.name}
-                  title={c.name + " · " + people[j]}
+                  aria-label={KINDS[j].name}
+                  aria-pressed={a.cls === j}
+                  title={KINDS[j].name + " · " + people[j]}
                   onClick={() => {
                     set({ ...a, cls: j });
                     pick(0);
                   }}
                 >
                   <Face k={j} />
+                  <small>{KINDS[j].name}</small>
                 </button>
               ))}
             </div>
@@ -248,6 +251,10 @@ export function Duel({
         Le lien ne donne pas accès à un site privé. Tu peux aussi ouvrir un second onglet pour tester le
         mode en ligne.
       </p>
+      <p className="note">
+        Le second joueur commence avec 10 points de bouclier. Le niveau et les objets ne donnent aucun bonus
+        en duel.
+      </p>
       <div className="intro line">
         <Gamepad2 />
         <h3>Sur le même écran</h3>
@@ -271,7 +278,7 @@ export function Monsters({
   return (
     <Sheet title="Bestiaire" close={close}>
       <div className="monsters">
-        {KINDS.slice(6).map((m, i) => (
+        {KINDS.slice(6, 10).map((m, i) => (
           <button
             className={choice === i + 6 ? "sel" : ""}
             aria-label={m.name}
@@ -328,12 +335,15 @@ export function Grimoire({
           </small>
         </div>
       </div>
+      <p className="note">
+        Dégâts indiqués avec ton équipement. En duel, les valeurs de base s’appliquent.
+      </p>
       <div className="spellbook">
         {k.spells.map((s, i) => (
           <button className={i === index ? "reading" : ""} key={i} onClick={() => pick(i)}>
             <SymbolArt k={p.cls} i={i} />
             <div className="summary">
-              <Info s={s} />
+              <Info s={spellInfo(s, bonuses(p).damage)} />
             </div>
           </button>
         ))}
@@ -383,8 +393,18 @@ export function Help({ close }: Exit) {
       <div className="guide">
         <p>
           <MousePointer2 />
-          <b>Explore.</b> Clique au sol ou utilise les flèches et ZQSD. Sur mobile, fais glisser la carte
-          pour regarder autour de toi. Touche ton portrait pour créer ton héros.
+          <b>Explore.</b> Clique au sol, sur la mini-carte ou utilise les flèches et ZQSD. Touche ton
+          portrait pour créer ton héros. La touche I ouvre le sac, J les donjons.
+        </p>
+        <p>
+          <Swords />
+          <b>Pars en donjon.</b> Explore trois salles et équipe tes trouvailles dans le sac. Chaque victoire
+          valide une salle. Tu peux reprendre la suivante après une pause ou une défaite.
+        </p>
+        <p>
+          <Heart />
+          <b>Équipe-toi.</b> Chaque niveau apporte 1 PV jusqu’au niveau 21. Les bonus de niveau et
+          d’équipement s’appliquent uniquement contre les monstres.
         </p>
         <p>
           <Swords />

@@ -255,9 +255,9 @@ export function Glade({ profile, settings, paused, players, position, open, choo
         {settings.fx && <Fireflies />}
         <button
           className="landmark arch"
-          title="Portail des défis"
-          aria-label="Portail des défis"
-          onClick={() => open("duel")}
+          title="Portail des donjons"
+          aria-label="Portail des donjons"
+          onClick={() => open("dungeons")}
         />
         <button
           className="landmark lodge"

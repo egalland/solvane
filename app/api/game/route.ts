@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { act, createBattle, type Action, type Battle } from "@/lib/battle";
+import { act, createBattle, isHero, type Action, type Battle } from "@/lib/battle";
 import type { Command, Me, Player, World } from "@/lib/online";
 
 const TURN = 60_000,
@@ -29,7 +29,7 @@ async function visitor(request: Request, token: string) {
 function avatar(me: Me): Me {
   ensure(me && typeof me.name === "string");
   const { cls, hue, level, x, y, busy } = me;
-  ensure(integer(cls, 5) && integer(level, 99) && level > 0 && Number.isFinite(hue));
+  ensure(isHero(cls) && integer(level, 99) && level > 0 && Number.isFinite(hue));
   ensure([x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1));
   const name =
     Array.from(
@@ -72,7 +72,7 @@ type Duel = {
 type State = { players: [Player, Player]; battle: Battle | null };
 type Presence = { id: string; avatar: string; occupied: number };
 
-async function play(db: D1Database, id: string, me: Me, cmd: Command): Promise<World> {
+async function play(db: D1Database, id: string, me: Me, cmd: Command, v2: boolean): Promise<World> {
   const now = Date.now(),
     active = now - ONLINE;
   const sql = (statement: string, ...args: (string | number)[]) => db.prepare(statement).bind(...args);
@@ -93,7 +93,7 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command): Promise<W
       ON CONFLICT(id) DO UPDATE SET avatar=excluded.avatar,busy=excluded.busy,seen=excluded.seen
       WHERE presence.seen<=? OR presence.avatar<>excluded.avatar`,
       id,
-      JSON.stringify(me),
+      JSON.stringify(v2 ? { ...me, v2: true } : me),
       Number(me.busy),
       now,
       now - HEARTBEAT,
@@ -107,9 +107,14 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command): Promise<W
     queries.push(sql("DELETE FROM duels WHERE expires<=? OR (a IS NULL AND b IS NULL)", now));
   }
   const [, people, rows] = await db.batch(queries);
-  const players = (people.results as Presence[]).map(
-    (row) => ({ ...JSON.parse(row.avatar), id: row.id, busy: !!row.occupied }) as Player,
-  );
+  // Les pages V1 ouvertes ne disposent pas des portraits ni des sorts des nouveaux héros.
+  // Un ancien héros reste joignable entre les deux versions. Le drapeau reste en base.
+  const players: Player[] = [];
+  for (const row of people.results as Presence[]) {
+    const { v2: otherV2 = false, ...peer } = JSON.parse(row.avatar) as Me & { v2?: boolean };
+    if (v2 !== otherV2 && (me.cls > 5 || peer.cls > 5)) continue;
+    players.push({ ...peer, id: row.id, busy: !!row.occupied });
+  }
   const result: World = { now, id, players, invite: null, match: null };
   let duel: Duel | undefined = rows.results[0] as Duel | undefined;
 
@@ -161,6 +166,9 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command): Promise<W
     if (cmd.type === "decline" || me.busy) {
       const deleted = await sql("DELETE FROM duels WHERE id=? AND rev=-1", duel.id).run();
       ensure(deleted.meta.changes, "Le défi a déjà commencé.");
+      const peer = players.find((p) => p.id === pair[1 - side].id);
+      const peerRow = (people.results as Presence[]).find((p) => p.id === peer?.id);
+      if (peer && peerRow) peer.busy = !!JSON.parse(peerRow.avatar).busy;
       return result;
     }
     if (cmd.type === "poll") {
@@ -168,6 +176,7 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command): Promise<W
       return result;
     }
     ensure(cmd.type === "accept" && side === 1, "Seul le destinataire peut accepter.");
+    // L'équipement et le niveau ne sont jamais injectés dans les caractéristiques du duel.
     const [a, b] = pair.map((p) => ({ name: p.name, kind: p.cls }));
     battle = createBattle(a, b);
     const deadline = now + TURN;
@@ -223,8 +232,9 @@ async function play(db: D1Database, id: string, me: Me, cmd: Command): Promise<W
         id,
       ).run();
       if (!updated.meta.changes && expired && !leave) {
-        duel = (await current.first<Duel>()) ?? undefined;
-        if (!duel) return result;
+        const latest = await current.first<Duel>();
+        if (!latest || latest.id !== duel.id) return result;
+        duel = latest;
         battle = (JSON.parse(duel.state) as State).battle;
         if (!battle) return result;
       } else {
@@ -254,7 +264,8 @@ export async function POST(request: Request) {
     );
     const id = await visitor(request, data.token);
     if (!env.DB) return reply({ error: "Mode en ligne indisponible." }, 503);
-    return reply(await play(env.DB, id, avatar(data.me), data.command));
+    const v2 = request.headers.get("x-solvane-version") === "2";
+    return reply(await play(env.DB, id, avatar(data.me), data.command, v2));
   } catch (e) {
     if (e instanceof GameError) return reply({ error: e.message }, 400);
     if (e instanceof SyntaxError) return reply({ error: bad }, 400);

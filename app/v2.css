@@ -1,0 +1,1042 @@
+.ground {
+  min-width: 100%;
+  min-height: 100%;
+}
+.bagTrigger {
+  position: absolute;
+  top: calc(var(--g) + 18px);
+  left: calc(var(--g) + 133px + clamp(148px, 13.3vw, 210px));
+  z-index: 4;
+}
+.duel {
+  width: clamp(158px, 14vw, 235px);
+  padding-inline: 7px;
+}
+.duel.explore {
+  bottom: calc(var(--g) + 23px + clamp(54px, 7.9vh, 78px));
+  background: linear-gradient(176deg, #61d7bd, #238b86 39%, #0d7876 60%, #08645e 64%, #178782);
+  text-shadow: 0 2px 3px #053238;
+  box-shadow:
+    var(--edge),
+    inset 0 -7px 13px #06434891;
+}
+.red .combatant .sprite:is(.sp13, .sp14, .sp15) {
+  transform: none;
+}
+.face:is(.face10, .face11, .face12) .sprite {
+  left: -37%;
+}
+.face:is(.face13, .face14, .face15) .sprite {
+  width: 112%;
+  height: 112%;
+  left: -6%;
+}
+.wide {
+  width: min(812px, 95vw);
+}
+.wide .build {
+  grid-template-columns: 34% 1fr;
+}
+.classes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.classes button {
+  border: 1px solid #6f8684;
+  border-radius: 26px 12px 12px 26px;
+  background: #1a3033;
+  padding: 3px 6px 3px 3px;
+  justify-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.classes .face {
+  width: 37px;
+  height: 37px;
+  box-shadow: none;
+  border: 1px solid #a48b5e;
+}
+.classes small {
+  font-weight: 750;
+  font-size: 0.88rem;
+}
+.classes button.sel,
+.classes button:hover {
+  border-color: var(--gold);
+  background: linear-gradient(100deg, #735a32aa, #554634aa);
+  color: var(--gold);
+}
+.wide .known .summary {
+  min-height: 77px;
+}
+.wide .construct p {
+  min-height: 45px;
+}
+.wide .showcase img {
+  width: 93%;
+}
+.journey,
+.pack {
+  width: min(782px, 96vw);
+}
+.journey .inner,
+.pack .inner {
+  padding: 21px 25px 20px;
+}
+.journey header,
+.pack header {
+  margin-bottom: 14px;
+}
+.routes,
+.stages,
+.career {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.route,
+.stages button {
+  padding: 11px 6px;
+  background: #0d22288c;
+  border: 1px solid #506667;
+  border-radius: 12px;
+  line-height: 1.16;
+  font-weight: 700;
+  color: #dce7dc;
+}
+.route svg,
+.badge svg,
+.stages svg,
+.metrics svg {
+  width: 17px;
+  height: 17px;
+  color: var(--gold);
+}
+.route[aria-pressed="true"],
+.stages button[aria-pressed="true"] {
+  border-color: #e8c480;
+  box-shadow:
+    0 0 0 1px #e8c48057,
+    inset 0 0 18px #e9c37419;
+  background: #355055;
+  color: #ffebba;
+}
+.route:hover,
+.stages button:hover {
+  border-color: #ffdc94;
+}
+.vista {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  margin: 13px 0;
+  padding: 16px 3%;
+  height: clamp(158px, 23vh, 224px);
+  border: 1px solid #a38b5b;
+  border-radius: 16px;
+  background-size: cover;
+  background-position: center 55%;
+  isolation: isolate;
+  box-shadow: inset 0 -36px 64px #0e1e28a8;
+}
+.vista .sprite {
+  position: absolute;
+  right: 3%;
+  bottom: 4%;
+  height: 94%;
+  width: 35%;
+  filter: drop-shadow(0 6px 7px #160f136e);
+  z-index: -1;
+}
+.vista > div {
+  max-width: 65%;
+  text-shadow: 0 2px 4px #091818;
+}
+.vista h3 {
+  font-size: clamp(1.7rem, 2.4vw, 2.4rem);
+  text-shadow: 0 2px 5px #11211c;
+  color: #fff4d3;
+}
+.vista p {
+  font-size: 0.97rem;
+  margin: 5px 0 0;
+  max-width: 385px;
+  line-height: 1.35;
+  color: white;
+  font-weight: 600;
+}
+.badge {
+  display: inline-flex;
+  gap: 6px;
+  background: #172422eb;
+  color: #ffda8b;
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  margin-bottom: 8px;
+  align-items: center;
+  border-radius: 9px;
+  border: 1px solid #ffe4a278;
+}
+.stages button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 10px 11px;
+  font-size: 0.94rem;
+}
+.stages button > span {
+  display: grid;
+  place-items: center;
+  min-width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  border: 1px solid #ba9c67;
+  background: #203438;
+  color: var(--gold);
+}
+.stages button b,
+.stages small,
+.prize b,
+.prize small,
+.inspect small,
+.metrics b,
+.career b,
+.opponent small {
+  display: block;
+}
+.stages small,
+.prize small,
+.opponent small {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #c7d7d1;
+  margin-bottom: 3px;
+}
+.stages .next small {
+  color: #8df5d9;
+}
+.encounter,
+.prize,
+.opponent,
+.found,
+.inventoryTop,
+.metrics span,
+.career > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.encounter,
+.inventoryTop {
+  justify-content: space-between;
+}
+.encounter {
+  margin: 18px 0 8px;
+  padding: 0 5px;
+}
+.prize .lootArt {
+  width: 48px;
+  height: 48px;
+}
+.prize b {
+  color: #ffe0a2;
+}
+.opponent h3 {
+  font-size: 1.22rem;
+}
+.roomBrief {
+  line-height: 1.35;
+  color: #e5eee7;
+  font-size: 0.93rem;
+  margin: 0 4px;
+  min-height: 21px;
+}
+.journey footer {
+  margin-top: 16px;
+}
+.fine {
+  text-align: center;
+  color: #c1d4d0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  margin: 17px auto 0;
+}
+.lootArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px #0c151d66);
+}
+.found {
+  padding: 11px;
+  border-radius: 14px;
+  margin: 17px 0 6px;
+  text-align: left;
+  border: 1px solid var(--tone);
+  background: #101f2673;
+}
+.found .lootArt {
+  width: 48px;
+  height: 48px;
+}
+.found button {
+  margin-left: auto;
+  padding: 6px 11px;
+  min-height: 38px;
+  font-size: 0.95rem;
+}
+.found h4 {
+  margin: 0 0 2px;
+  color: var(--tone);
+  font-size: 1rem;
+}
+.found small {
+  display: block;
+  font-size: 0.86rem;
+}
+.outcome footer {
+  flex-wrap: wrap;
+}
+.bagColumns {
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: 22px;
+}
+.paperdoll {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 10px;
+}
+.portraitScene {
+  position: relative;
+  border-radius: 16px;
+  min-height: 188px;
+  background:
+    linear-gradient(0deg, #0f2430eb, #16302d22 36%, #2c535667),
+    url("/glade.webp") 46% 41% / auto 143%;
+  overflow: hidden;
+  border: 1px solid #8e9c81;
+  isolation: isolate;
+}
+.portraitScene > .sprite {
+  width: 75%;
+  position: absolute;
+  left: 23%;
+  bottom: 22%;
+  height: 74%;
+  filter: drop-shadow(6px 9px 5px #15312168);
+}
+.gearRow {
+  position: absolute;
+  top: 7%;
+  bottom: 23%;
+  left: 5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.gearRow button {
+  height: 31%;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  box-shadow: 0 3px 4px #101f2580;
+  background: #17272dee;
+  padding: 4px;
+  border: 1px solid var(--gold);
+  max-width: 54px;
+}
+.caption {
+  position: absolute;
+  bottom: 4%;
+  left: 5%;
+  right: 5%;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  text-shadow: 0 1px 5px #0b1115;
+}
+.caption b {
+  font: 800 1.37rem/1.1 var(--title);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.caption span {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.metrics {
+  border-radius: 14px;
+  background: #112529a8;
+  padding: 12px 16px;
+}
+.metrics b {
+  font: 800 1.15rem var(--title);
+  color: #ffe3a3;
+  margin-bottom: 4px;
+}
+.metrics span {
+  font-size: 0.89rem;
+  gap: 8px;
+  padding-top: 5px;
+  color: #daeae2;
+}
+.metrics strong {
+  margin-left: auto;
+  color: white;
+}
+.inventoryTop {
+  margin-bottom: 9px;
+}
+.inventoryTop span {
+  color: #a7ddd0;
+  font-size: 0.89rem;
+}
+.inventory {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.tier0 {
+  --tone: #d9d4b8;
+  --glow: #766947;
+}
+.tier1 {
+  --tone: #a8e49d;
+  --glow: #3f7b50;
+}
+.tier2 {
+  --tone: #e6b2ff;
+  --glow: #794398;
+}
+.tier3 {
+  --tone: #ffb773;
+  --glow: #ac4c29;
+}
+.lootCell {
+  position: relative;
+  min-width: 0;
+  padding: 6px;
+  aspect-ratio: 1.24;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 50% 70%, var(--glow), #111c24);
+  border: 1.5px solid var(--tone);
+}
+.lootCell[aria-pressed="true"],
+.gearRow button:hover,
+.lootCell:hover {
+  outline: 2px solid #ffe596;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 15px #faffb63d;
+}
+.lootCell.locked {
+  border-color: #536067;
+  background: #111f26;
+}
+.lootCell.locked .lootArt {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+}
+.lootCell svg {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 3px;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  background: #203237d6;
+  stroke-width: 2.6px;
+}
+.lootCell .check {
+  background: #167f6b;
+  color: white;
+  border: 1px solid #80d7bd;
+}
+.inspect {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 4px;
+  padding: 12px 15px;
+  background: #0e1f26aa;
+  border-radius: 15px;
+  min-height: 158px;
+}
+.inspect > span,
+.inspect small {
+  color: #c3d3cc;
+  font-size: 0.86rem;
+}
+.inspect h3 {
+  color: var(--tone);
+  font-size: 1.33rem;
+}
+.inspect p {
+  font-size: 0.93rem;
+  margin: 0;
+  line-height: 1.25;
+}
+.inspect button {
+  margin: 6px 0 2px;
+  min-height: 36px;
+  font-size: 0.95rem;
+  padding: 6px 10px;
+}
+.career {
+  border-top: 1px solid #ffe7b13d;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.career > div {
+  justify-content: center;
+  gap: 9px;
+}
+.career svg {
+  color: #ffdc8c;
+}
+.career span {
+  font-size: 0.8rem;
+  color: #c9d8d6;
+}
+.career b {
+  font-size: 0.94rem;
+  color: #ffedc5;
+}
+.pack .fine {
+  margin-top: 11px;
+}
+.underground .landscape {
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.72) blur(1.6px);
+}
+.underground .battleTint {
+  background: radial-gradient(ellipse, #05172265, #09182720 68%, #10152766);
+}
+.underground .turnbanner small {
+  display: inline-block;
+}
+.roomName {
+  font: 800 0.95rem/1.3 DM;
+  color: #d8fff7;
+  display: inline-block;
+  margin-right: 8px;
+}
+.roomName:after {
+  content: " · ";
+  color: #ffe5af;
+}
+.cave0 .stoneFloor {
+  filter: hue-rotate(52deg) brightness(0.77) saturate(0.75);
+}
+.cave1 .stoneFloor {
+  filter: hue-rotate(185deg) saturate(0.66) brightness(0.77);
+}
+.cave2 .stoneFloor {
+  filter: hue-rotate(-48deg) saturate(0.85) brightness(0.68);
+}
+.cave1 .terrainRock {
+  filter: hue-rotate(172deg) saturate(1.45);
+}
+.cave2 .terrainRock {
+  filter: hue-rotate(-64deg) saturate(1.5);
+}
+.underground .cell:not(.legal) polygon {
+  stroke: #f6eece;
+}
+.underground .cell.legal polygon {
+  stroke: #f1ffdc;
+  stroke-width: 2;
+}
+@media (min-width: 1051px) and (max-width: 1180px) {
+  .bagTrigger {
+    left: calc(var(--g) + 282px);
+  }
+  .place span {
+    padding-inline: 38px;
+  }
+}
+@media (max-width: 1050px) {
+  .bagTrigger {
+    left: calc(var(--g) + 253px);
+    top: calc(var(--g) + 12px);
+  }
+  .duel {
+    width: 146px;
+  }
+  .roomName {
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 895px) {
+  .bagTrigger {
+    left: var(--g);
+    top: calc(var(--g) + 82px);
+  }
+  .wide .build {
+    gap: 15px;
+  }
+  .classes small {
+    font-size: 0.81rem;
+  }
+  .classes button {
+    gap: 3px;
+  }
+  .classes .face {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 835px) {
+  .duel {
+    width: 130px;
+  }
+  .duel.explore {
+    bottom: calc(var(--g) + 68px);
+  }
+  .bagTrigger {
+    top: calc(var(--g) + 72px);
+  }
+  .roomName {
+    display: block;
+    margin: 0;
+  }
+  .roomName:after {
+    content: "";
+  }
+}
+@media (max-width: 715px) {
+  .bagTrigger {
+    width: 39px;
+    height: 39px;
+    left: auto;
+    top: 20px;
+    right: calc(var(--g) + 128px);
+  }
+  .duel.explore {
+    bottom: calc(var(--size) + 115px);
+  }
+  .journey .inner,
+  .pack .inner {
+    padding: 17px 15px;
+  }
+  .journey header,
+  .pack header {
+    margin-bottom: 11px;
+  }
+  .wide .build {
+    display: flex;
+  }
+  .classes small {
+    font-size: 0.78rem;
+  }
+  .classes {
+    gap: 5px;
+  }
+  .classes .face {
+    width: 27px;
+    height: 27px;
+  }
+  .classes button {
+    gap: 4px;
+    padding: 3px;
+  }
+  .wide .construct p {
+    min-height: 0;
+  }
+  .wide .known .summary {
+    min-height: 0;
+  }
+  .wide .showcase > img {
+    width: 56%;
+  }
+  .wide .showcase b {
+    max-width: 27%;
+    line-height: 1.04;
+    font-size: 0.9rem;
+  }
+  .bagColumns {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .paperdoll {
+    display: grid;
+    grid-template-columns: 41% 1fr;
+    grid-template-rows: auto;
+    gap: 7px;
+  }
+  .portraitScene {
+    min-height: 164px;
+  }
+  .portraitScene > .sprite {
+    height: 67%;
+    bottom: 29%;
+    left: 24%;
+  }
+  .metrics {
+    padding: 9px 8px;
+  }
+  .metrics span {
+    font-size: 0.81rem;
+    gap: 4px;
+  }
+  .metrics svg {
+    width: 13px;
+    height: 13px;
+  }
+  .metrics b {
+    font-size: 1rem;
+  }
+  .caption b {
+    font-size: 1.07rem;
+  }
+  .caption span {
+    font-size: 0.75rem;
+  }
+  .gearRow {
+    bottom: 29%;
+  }
+  .gearRow button {
+    max-width: 32px;
+    padding: 2px;
+    border-radius: 7px;
+  }
+  .inventoryTop {
+    margin: 0 0 7px;
+  }
+  .inventoryTop h3 {
+    font-size: 1.18rem;
+  }
+  .inventory {
+    gap: 7px;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .lootCell {
+    aspect-ratio: 1.31;
+    padding: 4px;
+    max-height: 68px;
+  }
+  .lootCell .lootArt {
+    position: absolute;
+    inset: 7%;
+    width: 86%;
+    height: 86%;
+  }
+  .inspect {
+    padding: 10px 12px;
+    min-height: 0;
+    gap: 2px;
+  }
+  .inspect h3 {
+    font-size: 1.16rem;
+  }
+  .inspect p {
+    font-size: 0.87rem;
+  }
+  .inspect button {
+    margin: 7px 0 2px;
+  }
+  .career {
+    gap: 3px;
+  }
+  .career span,
+  .career b {
+    font-size: 0.78rem;
+    text-align: center;
+  }
+  .career svg {
+    display: none;
+  }
+  .fine {
+    font-size: 0.8rem;
+  }
+  .route,
+  .stages button {
+    flex-direction: column;
+    text-align: center;
+    gap: 5px;
+    padding: 8px 3px;
+    font-size: 0.83rem;
+  }
+  .route {
+    justify-content: start;
+  }
+  .route svg {
+    width: 15px;
+    height: 15px;
+  }
+  .routes,
+  .stages {
+    gap: 6px;
+  }
+  .stages button > span {
+    height: 23px;
+    min-width: 23px;
+  }
+  .stages button small {
+    font-size: 0.75rem;
+  }
+  .stages button b {
+    font-size: 0.84rem;
+  }
+  .stages button > div {
+    min-height: 48px;
+  }
+  .vista {
+    margin: 10px 0;
+    height: clamp(152px, 23vh, 216px);
+    padding: 11px;
+  }
+  .vista p {
+    font-size: 0.82rem;
+    margin-top: 7px;
+  }
+  .vista h3 {
+    font-size: 1.42rem;
+  }
+  .vista > div {
+    max-width: 63%;
+  }
+  .vista .sprite {
+    width: 44%;
+    right: 0;
+    bottom: 8%;
+  }
+  .badge {
+    font-size: 0.8rem;
+  }
+  .encounter {
+    padding: 0;
+    gap: 7px;
+    margin: 13px 0 5px;
+  }
+  .opponent,
+  .prize {
+    gap: 6px;
+    flex: 1;
+  }
+  .opponent .face,
+  .prize .lootArt {
+    width: 36px;
+    height: 36px;
+  }
+  .opponent h3 {
+    font-size: 1.07rem;
+  }
+  .prize b,
+  .opponent small,
+  .prize small {
+    font-size: 0.79rem;
+  }
+  .prize b,
+  .prize small {
+    line-height: 1.16;
+  }
+  .roomBrief {
+    font-size: 0.84rem;
+    margin: 6px 0;
+  }
+  .journey footer {
+    gap: 7px;
+  }
+  .journey footer button {
+    font-size: 0.87rem;
+    padding: 7px 11px;
+  }
+  .journey footer button:first-child {
+    white-space: nowrap;
+  }
+  .roomName {
+    font-size: 0.76rem;
+  }
+  .underground .turnbanner {
+    padding: 5px 9px;
+    max-width: 50vw;
+  }
+  .found {
+    gap: 7px;
+    padding: 8px;
+  }
+  .found small {
+    font-size: 0.8rem;
+  }
+  .found button {
+    padding: 5px 8px;
+    font-size: 0.82rem;
+  }
+  .conditions span {
+    font-size: 0.75rem;
+    padding: 1px 4px;
+  }
+  .conditions {
+    flex-wrap: wrap;
+    max-width: 43vw;
+    top: calc(100% + 3px);
+  }
+}
+@media (max-width: 440px) {
+  .bagTrigger {
+    top: 83px;
+    right: var(--g);
+    width: 38px;
+    height: 38px;
+  }
+  .bagTrigger svg {
+    width: 21px;
+  }
+  .classes .face {
+    height: 24px;
+    width: 24px;
+  }
+  .wide .inner {
+    padding: 15px;
+  }
+  .wide .showcase {
+    height: 14dvh;
+    min-height: 88px;
+  }
+  .wide header {
+    margin-bottom: 10px;
+  }
+  .known .summary {
+    min-height: 0;
+  }
+}
+@media (max-width: 374px) {
+  .classes small {
+    font-size: 0.75rem;
+  }
+  .classes .face {
+    width: 21px;
+    height: 21px;
+  }
+  .classes button {
+    padding: 3px 1px;
+    gap: 2px;
+  }
+  .metrics svg {
+    display: none;
+  }
+  .found .lootArt {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .bagTrigger {
+    left: 214px;
+    top: 16px;
+    right: auto;
+    width: 34px;
+    height: 34px;
+  }
+  .bagTrigger svg {
+    width: 19px;
+    height: 19px;
+  }
+  .duel.explore {
+    bottom: 67px;
+  }
+  .duel {
+    width: 118px;
+  }
+  .wide .build {
+    display: grid;
+  }
+  .roomName {
+    display: inline;
+    font-size: 0.8rem;
+  }
+  .roomName:after {
+    content: " • ";
+  }
+  .underground .turnbanner {
+    padding: 2px 8px;
+  }
+  .metrics span {
+    font-size: 0.84rem;
+  }
+}
+@media (max-height: 787px) and (min-width: 716px) {
+  .wide .inner,
+  .pack .inner,
+  .journey .inner {
+    padding-top: 15px;
+    padding-bottom: 15px;
+  }
+  .sheet header {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+  }
+  .wide .known {
+    padding: 8px 14px;
+    margin-top: 12px;
+  }
+  .wide .known .summary {
+    min-height: 61px;
+  }
+  .sheet footer {
+    margin-top: 14px;
+  }
+  .wide .construct p {
+    margin-bottom: 7px;
+  }
+  .wide .input {
+    margin-bottom: 10px;
+  }
+  .pack .lootCell {
+    aspect-ratio: 1.53;
+  }
+  .journey .vista {
+    height: 145px;
+  }
+}
+@media (max-height: 540px) and (max-width: 704px) and (orientation: landscape) {
+  .place {
+    display: none;
+  }
+}
+@media (max-height: 628px) and (orientation: portrait) {
+  .duel,
+  .duel.explore {
+    width: calc((100vw - 130px) / 2);
+    max-width: 124px;
+    bottom: calc(var(--size) + 64px);
+    font-size: clamp(16px, 4.6vw, 19px);
+    height: 42px;
+    gap: 4px;
+    padding-inline: 0;
+  }
+  .duel.explore {
+    right: calc(29px + min(124px, (100vw - 130px)/2));
+  }
+  .duel svg {
+    width: 1em;
+  }
+}
+@media (max-width: 348px) and (orientation: portrait) {
+  .classes .face {
+    display: none;
+  }
+  .classes button {
+    justify-content: center;
+    min-height: 32px;
+  }
+  .metrics span {
+    font-size: 0.73rem;
+  }
+  .routes button {
+    font-size: 0.7rem;
+  }
+  .encounter b,
+  .stages b {
+    font-size: 0.77rem;
+  }
+}

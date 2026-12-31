@@ -1,7 +1,9 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { KINDS, type Spell } from "@/lib/battle";
+import { KINDS, isHero, spellInfo, type Spell } from "@/lib/battle";
 import { X } from "lucide-react";
-export type Profile = { name: string; cls: number; hue: number; xp: number; wins: number[] };
+import type { Profile } from "@/lib/adventure";
+export type { Profile } from "@/lib/adventure";
+export { lv, WILD_XP as reward } from "@/lib/adventure";
 export type Look = Pick<Profile, "cls" | "hue" | "name">;
 export type Settings = { tags: boolean; fx: boolean; noise: boolean };
 export const people = [
@@ -11,6 +13,13 @@ export const people = [
   "Félin de la nuit",
   "Nain des crêtes",
   "Dryade",
+  "",
+  "",
+  "",
+  "",
+  "Gnomide",
+  "Drakéide",
+  "Ailée",
 ];
 export const glyphs = [
   [0, 2, 3, 4, 1],
@@ -19,10 +28,16 @@ export const glyphs = [
   [5, 11, 4, 12, 9],
   [8, 6, 7, 9, 5],
   [0, 13, 3, 8, 14],
+  [],
+  [],
+  [],
+  [],
+  [15, 16, 17, 18, 19],
+  [20, 21, 22, 23, 24],
+  [25, 26, 27, 28, 29],
 ];
 export const levels = [1, 3, 5, 8];
-export const reward = [35, 55, 80, 100];
-export const lv = (xp: number) => Math.min(99, 1 + Math.floor(xp / 100));
+
 export const vars = (o: Record<string, string | number>) => o as CSSProperties;
 export const img = (k: number) => "/c" + k + ".webp";
 // Palette calculée une seule fois par costume. Conserve les tons chair et la valeur des ombres.
@@ -69,6 +84,13 @@ function dye(k: number, h: number) {
             a > 198 && a < 317,
             a > 14 && a < 41 && sat > hi * 0.53,
             a > 300 || a < 5,
+            false,
+            false,
+            false,
+            false,
+            a > 235 && a < 305,
+            a > 324 || a < 14,
+            a > 160 && a < 248,
           ][k];
           if (!cloth) continue;
           // Conserver les broderies et les reflets colorés proches du blanc.
@@ -90,7 +112,7 @@ export function Figure({ k, h = 0 }: { k: number; h?: number }) {
   const [costume, set] = useState({ k: -1, h: 0, url: "" });
   useEffect(() => {
     let mounted = true;
-    if (h && k < 6)
+    if (h && isHero(k))
       dye(k, h).then((url) => {
         if (mounted) set({ k, h, url });
       });
@@ -122,7 +144,14 @@ export function Info({ s }: { s: Spell }) {
     <>
       <b>{s.name}</b>
       <div className="stats">
-        {s.cost} PA <em>◆</em> {s.max ? s.min + " à " + s.max + " cases" : "Sur soi"}
+        {s.cost} PA <em>◆</em>{" "}
+        {s.max
+          ? s.min === s.max
+            ? s.max === 1
+              ? "1 case"
+              : s.max + " cases"
+            : s.min + " à " + s.max + " cases"
+          : "Sur soi"}
         {s.cooldown > 0 && (
           <>
             {" "}
@@ -198,6 +227,7 @@ export function SpellBar({
   cd = [],
   ap = 6,
   blocked = false,
+  damage = 0,
 }: {
   k: number;
   chosen: number;
@@ -205,6 +235,7 @@ export function SpellBar({
   cd?: number[];
   ap?: number;
   blocked?: boolean;
+  damage?: number;
 }) {
   const [tip, hover] = useState(-1);
   return (
@@ -232,7 +263,7 @@ export function SpellBar({
       ))}
       {tip >= 0 && KINDS[k].spells[tip] && (
         <aside className="tip">
-          <Info s={KINDS[k].spells[tip]} />
+          <Info s={spellInfo(KINDS[k].spells[tip], damage)} />
         </aside>
       )}
     </div>

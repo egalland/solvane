@@ -33,14 +33,17 @@ export type Command =
   | { type: "leave"; id: string };
 
 // Un nouvel onglet hérite parfois du sessionStorage de son parent.
-// Seul un rechargement volontaire reprend la session de jeu précédente.
+// Un rechargement ou un retour dans l'historique reprend la session du même onglet.
 let token = "";
 function key() {
   if (token) return token;
   token = crypto.randomUUID();
   try {
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
-    if (nav?.type === "reload") token = sessionStorage.getItem("solvane-tab") || token;
+    if (nav?.type === "reload" || nav?.type === "back_forward") {
+      const saved = sessionStorage.getItem("solvane-tab");
+      if (saved && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(saved)) token = saved;
+    }
     sessionStorage.setItem("solvane-tab", token);
   } catch {
     /* Stockage bloqué, la session dure jusqu’à la fermeture de la page. */
@@ -50,16 +53,21 @@ function key() {
 
 let pending = Promise.resolve();
 let queuedPoll: Promise<World> | null = null;
+let queuedAvatar = "";
 export function sync(me: Me, command: Command = { type: "poll" }): Promise<World> {
-  if (command.type === "poll" && queuedPoll) return queuedPoll;
+  // En entrant en donjon, signaler immédiatement l'indisponibilité même si une
+  // lecture de la clairière est encore en cours. Seuls les doublons sont fusionnés.
+  const avatar = JSON.stringify(me);
+  if (command.type === "poll" && queuedPoll && queuedAvatar === avatar) return queuedPoll;
+  const body = JSON.stringify({ token: key(), me, command });
   const task = pending.then(async (): Promise<World> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
     try {
       const response = await fetch("/api/game", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: key(), me, command }),
+        headers: { "Content-Type": "application/json", "X-Solvane-Version": "2" },
+        body,
         cache: "no-store",
         signal: controller.signal,
       });
@@ -74,6 +82,7 @@ export function sync(me: Me, command: Command = { type: "poll" }): Promise<World
     }
   });
   queuedPoll = command.type === "poll" ? task : null;
+  queuedAvatar = avatar;
   const done = () => {
     if (queuedPoll === task) queuedPoll = null;
   };

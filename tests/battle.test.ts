@@ -3,6 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   KINDS,
+  HEROES,
+  OPENING_SHIELD,
+  isHero,
+  spellInfo,
   MAX_AP,
   MAX_MP,
   createBattle,
@@ -19,6 +23,8 @@ const duel = (a = 0, b = 1) => createBattle({ name: "Mina", kind: a }, { name: "
 const at = (b: Battle, a: Pos, z: Pos) => {
   Object.assign(b.units[0], a);
   Object.assign(b.units[1], z);
+  // Mesurer ici les mécanismes isolés, sans la protection d’initiative.
+  if (b.units[1].opening) b.units[1].shield = b.units[1].opening = 0;
   return b;
 };
 const square = (x: number, y: number): Pos => ({ x, y });
@@ -48,9 +54,9 @@ const legal = (b: Battle) => {
 };
 
 test("Chaque classe et chaque monstre a des sorts jouables, à coût exact", () => {
-  assert.equal(KINDS.length, 10);
+  assert.equal(KINDS.length, 16);
   KINDS.forEach((k, i) => {
-    if (i < 6) assert.equal(k.spells.length, 5);
+    if (isHero(i)) assert.equal(k.spells.length, 5);
     k.spells.forEach((s, j) => {
       const b = at(duel(i, 0), square(2, 4), square(2 + Math.max(1, s.min), 4));
       b.units[0].hp -= 20;
@@ -62,7 +68,7 @@ test("Chaque classe et chaque monstre a des sorts jouables, à coût exact", () 
         const n = act(b, 0, { type: "cast", spell: j, ...t });
         assert.deepEqual(b, snapshot);
         assert.equal(n.units[0].ap, MAX_AP - s.cost);
-        assert.equal(n.units[0].hp, b.units[0].hp + (s.heal || 0));
+        assert.equal(n.units[0].hp, b.units[0].hp + (s.heal || 0) - (s.sacrifice || 0));
         assert.equal(n.units[0].cd[j], s.cooldown ? s.cooldown + 1 : 0);
         assert.ok(n.units[1].hp <= b.units[1].hp - s.damage);
         if (s.target === "empty") assert.deepEqual(coord(n.units[0]), t);
@@ -127,11 +133,11 @@ test("Un coup consomme la puissance, les boucliers expirent et absorbent en prio
   b = cast(b, 2);
   const next = cast(b, 0);
   assert.equal(next.units[0].power, 0);
-  assert.equal(next.units[1].hp, b.units[1].hp - 15);
+  assert.equal(next.units[1].hp, b.units[1].hp - KINDS[1].spells[0].damage - b.units[0].power);
   assert.equal(round(b).units[0].shield, 0);
   const hit = cast(end(b), 0);
   assert.equal(hit.units[0].shield, 0);
-  assert.equal(hit.units[0].hp, b.units[0].hp - 2);
+  assert.equal(hit.units[0].hp, b.units[0].hp - KINDS[0].spells[0].damage + b.units[0].shield);
 });
 
 test("Poussée interrompue au bord ou contre un obstacle, attirance et permutation", () => {
@@ -174,8 +180,8 @@ test("Actions falsifiées ou hors tour refusées, abandon possible hors tour, é
   assert.deepEqual(range(n, 0), []);
 });
 
-test("60 rencontres IA, état JSON, invariants et fin de partie", () => {
-  for (let i = 0; i < 6; i++)
+test("144 rencontres IA, état JSON, invariants et fin de partie", () => {
+  for (const i of HEROES)
     for (let j = 0; j < KINDS.length; j++) {
       let b = duel(i, j);
       while (b.winner === null && b.turn < 40 && b.rev < 200) {
@@ -192,4 +198,87 @@ test("60 rencontres IA, état JSON, invariants et fin de partie", () => {
       assert.equal(b.units[1 - b.winner].hp, 0);
       assert.ok(b.units[b.winner].hp > 0);
     }
+});
+test("Sauvegardes historiques, classes et normalisation des duels", () => {
+  assert.deepEqual(HEROES, [0, 1, 2, 3, 4, 5, 10, 11, 12]);
+  assert.deepEqual(
+    KINDS.slice(6, 10).map((k) => k.name),
+    ["Agarou", "Pistille", "Roncegroin", "Rocor"],
+  );
+  for (const id of [6, 7, 8, 9, 13, 14, 15, -1, 1.3, NaN]) assert.equal(isHero(id), false);
+  const bonus = { hp: 40, shield: 9, power: 8, mp: 5, damage: 12 };
+  assert.deepEqual(
+    createBattle({ name: "Mina", kind: 1, bonus }, { name: "Néo", kind: 11, bonus }),
+    duel(1, 11),
+  );
+  const b = at(duel(1, 0), square(2, 2), square(2, 3));
+  for (const f of b.units) delete f.damage;
+  assert.equal(cast(b, 0).units[1].hp, b.units[1].hp - KINDS[1].spells[0].damage);
+});
+test("Bonus PvE appliqués aux deux camps, durée et affichage", () => {
+  const bonus = { hp: 12, damage: 2, power: 3, mp: 2, shield: 7 };
+  const b = at(
+    createBattle({ name: "A", kind: 0, bonus }, { name: "B", kind: 7, bonus }),
+    square(2, 2),
+    square(2, 3),
+  );
+  assert.equal(b.units[0].maxHp, KINDS[0].hp + 12);
+  assert.equal(b.units[1].maxHp, KINDS[7].hp + 12);
+  assert.equal(b.units[0].mp, 5);
+  assert.equal(end(b).units[1].mp, 5);
+  assert.equal(round(b).units[0].mp, 3);
+  assert.equal(round(b).units[0].shield, 0);
+  const s = KINDS[0].spells[0],
+    display = spellInfo(s, 2);
+  assert.equal(display.damage, s.damage + 2);
+  assert.ok(display.desc.startsWith(display.damage + " dégâts"));
+  const c = cast(b, 0);
+  assert.equal(c.units[1].hp, b.units[1].hp - (display.damage + 3 - 7));
+  assert.equal(cast(c, 0).units[1].hp, c.units[1].hp - display.damage);
+  assert.throws(() => createBattle({ name: "A", kind: 1, bonus: { hp: NaN } }, { name: "B", kind: 13 }));
+});
+test("L’horlogère convertit l’entrave en attaque ou accélère sa recharge", () => {
+  const b = at(duel(10, 0), square(2, 2), square(2, 3));
+  const c = cast(b, 1),
+    d = cast(c, 4);
+  assert.equal(c.units[1].slow, 2);
+  assert.equal(d.units[1].slow, 0);
+  assert.equal(
+    c.units[1].hp - d.units[1].hp,
+    KINDS[10].spells[4].damage + KINDS[10].spells[4].consumeSlow!,
+  );
+  const e = cast(c, 2);
+  assert.equal(e.units[0].cd[1], c.units[0].cd[1] - 1);
+  assert.equal(e.units[0].cd[2], KINDS[10].spells[2].cooldown + 1);
+});
+test("Le sacrifice ne tue jamais le lanceur et active Fournaise à mi-vie", () => {
+  const b = at(duel(11, 0), square(2, 2), square(2, 3));
+  const s = KINDS[11].spells[4];
+  assert.equal(cast(b, 4).units[1].hp, b.units[1].hp - s.damage);
+  b.units[0].hp = 1;
+  const c = cast(b, 1);
+  assert.equal(c.units[0].hp, 1);
+  assert.equal(cast(c, 4).units[1].hp, c.units[1].hp - s.damage - s.fury! - c.units[0].power);
+});
+test("Lance à deux cases et collision contre une roche", () => {
+  const close = at(duel(12, 0), square(2, 2), square(2, 3));
+  const optimal = at(duel(12, 0), square(2, 2), square(2, 4));
+  assert.equal(cast(close, 0).units[1].hp - cast(optimal, 0).units[1].hp, KINDS[12].spells[0].sweetSpot!);
+  const free = cast(optimal, 1);
+  optimal.blocks.push(square(2, 6));
+  const blocked = cast(optimal, 1);
+  assert.equal(free.units[1].hp - blocked.units[1].hp, KINDS[12].spells[1].collision!);
+  assert.equal(blocked.units[1].y, 5);
+});
+test("La protection initiale du second joueur dure jusqu’à absorption, même en cas d’approche longue", () => {
+  const b = duel(0, 0);
+  assert.equal(b.units[0].shield, 0);
+  assert.equal(b.units[1].shield, OPENING_SHIELD);
+  const c = round(round(b));
+  assert.equal(c.units[1].shield, OPENING_SHIELD);
+  Object.assign(c.units[1], { x: 2, y: 4 });
+  const d = cast(c, 0);
+  assert.equal(d.units[1].shield, Math.max(0, OPENING_SHIELD - KINDS[0].spells[0].damage));
+  assert.equal(round(d).units[1].shield, d.units[1].shield);
+  assert.equal(duel(0, 13).units[1].shield, 0);
 });

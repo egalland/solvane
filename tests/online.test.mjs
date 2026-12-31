@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const app = existsSync(join(root, "app/api/game/route.ts"));
 const route = readFileSync(join(root, app ? "app/api/game/route.ts" : "online/route.ts"), "utf8");
 const source = pathToFileURL(join(root, app ? "lib/battle.ts" : "battle.ts")).href;
-const { targets, moves } = await import(source);
+const { targets, moves, ai, createBattle, KINDS } = await import(source);
 const sql = new DatabaseSync(":memory:");
 if (app) {
   for (const migration of readdirSync(join(root, "drizzle"))
@@ -68,11 +68,15 @@ const heroes = ["Halley", "Iri", "Ono", "Myr"].map((name, cls) => ({
   y: 0.45,
   busy: false,
 }));
-async function call(i, command = { type: "poll" }, status = 200, principal = "first") {
+async function call(i, command = { type: "poll" }, status = 200, principal = "first", v2 = false) {
   const response = await POST(
     new Request("https://example.org/api/game", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "oai-authenticated-user-id": principal },
+      headers: {
+        "Content-Type": "application/json",
+        "oai-authenticated-user-id": principal,
+        ...(v2 ? { "X-Solvane-Version": "2" } : {}),
+      },
       body: JSON.stringify({ token: tokens[i], me: heroes[i], command }),
     }),
   );
@@ -181,4 +185,261 @@ test("Deux prétendants et deux clics simultanés ne produisent qu’un seul ré
   await call(winner, { type: "leave", id });
   assert.equal((await call(1)).match.battle.winner, 1);
   await call(1, { type: "leave", id });
+});
+
+// Chaque scénario reprend une base SQLite issue des migrations réelles.
+const defaults = structuredClone(heroes);
+function fresh(...classes) {
+  now += 1_000;
+  sql.exec("DELETE FROM presence; DELETE FROM duels;");
+  for (let i = 0; i < heroes.length; i++) {
+    heroes[i] = { ...defaults[i], cls: classes[i] ?? defaults[i].cls };
+  }
+}
+async function pair(a, b) {
+  const cible = await call(b);
+  const { invite } = await call(a, { type: "challenge", target: cible.id });
+  const result = await call(b, { type: "accept", id: invite.id });
+  assert.equal(result.match.side, 1);
+  return result.match;
+}
+
+test("V2 · neuf héros, aucun monstre jouable et cinq duels complets en passant par les deux clients", async () => {
+  fresh();
+  for (const invalid of [-1, 0.5, 6, 7, 8, 9, 13, 14, 15, 16, "10", null]) {
+    heroes[0].cls = invalid;
+    await call(0, undefined, 400);
+  }
+  for (const [a, b] of [
+    [10, 0],
+    [1, 11],
+    [12, 2],
+    [3, 4],
+    [5, 10],
+  ]) {
+    fresh(a, b);
+    heroes[0].bonus = { hp: 100, shield: 30, damage: 5, mp: 4, power: 12 };
+    heroes[0].level = 99;
+    let match = await pair(0, 1);
+    const expected = createBattle({ name: heroes[0].name, kind: a }, { name: heroes[1].name, kind: b });
+    assert.deepEqual(match.battle, expected);
+    assert.equal(match.battle.units[0].maxHp, KINDS[a].hp);
+    assert.ok(!("bonus" in match.players[0]));
+    let casts = 0;
+    while (match.battle.winner === null) {
+      assert.ok(match.rev < 220, "Le duel doit se terminer par les armes.");
+      const action = ai(match.battle);
+      assert.notEqual(action.type, "quit");
+      if (action.type === "cast") casts++;
+      const actor = match.battle.active;
+      const { id, rev } = match;
+      now += 270;
+      const next = await call(actor, { type: "action", id, rev, action });
+      match = next.match;
+      assert.equal(match.rev, rev + 1);
+      const opposite = (await call(1 - actor)).match;
+      assert.equal(opposite.rev, match.rev);
+      assert.deepEqual(opposite.battle, match.battle);
+    }
+    assert.ok(casts > 2);
+    assert.equal(match.battle.units[1 - match.battle.winner].hp, 0);
+    const { id, rev } = match;
+    await call(0, { type: "action", id, rev, action: { type: "end" } }, 400);
+    const leave = { type: "leave", id };
+    await Promise.all([call(0, leave), call(1, leave)]);
+    assert.equal((await call(1)).match, null);
+    assert.equal((await call(0)).match, null);
+  }
+});
+
+test("V2 · deux arènes indépendantes, nouvelles invitations et clôture de la première partie", async () => {
+  fresh(12, 11, 10, 4);
+  const [one, two] = await Promise.all([pair(0, 1), pair(2, 3)]);
+  assert.notEqual(one.id, two.id);
+  const end = { type: "action", id: one.id, rev: 0, action: { type: "end" } };
+  await call(2, end, 400);
+  await call(0, end);
+  assert.equal((await call(1)).match.rev, 1);
+  assert.deepEqual((await call(3)).match.battle, two.battle);
+  await call(0, { type: "leave", id: one.id });
+  await call(3, { type: "leave", id: two.id });
+  now += 4_000;
+  const three = await pair(0, 3);
+  assert.equal((await call(1)).match.battle.winner, 1);
+  assert.equal((await call(2)).match.battle.winner, 0);
+  await call(0, end, 400);
+  assert.deepEqual((await call(3)).match.battle, three.battle);
+});
+
+test("V2 · départ en donjon, refus, destinataire hors ligne, invitation expirée et revanche", async () => {
+  fresh(12, 0);
+  const a = (await call(0)).id,
+    b = (await call(1)).id;
+  const send = async () => (await call(0, { type: "challenge", target: b })).invite.id;
+  const first = await send();
+  heroes[1].busy = true;
+  const off = await call(1);
+  assert.equal(off.invite, null);
+  assert.equal(off.players.find((u) => u.id === a).busy, false);
+  assert.equal((await call(0)).invite, null);
+  await call(1, { type: "accept", id: first }, 400);
+  now += 4_000;
+  await call(0, { type: "challenge", target: b }, 400);
+  heroes[1].busy = false;
+  await call(1);
+  const next = await send();
+  const refused = await call(1, { type: "decline", id: next });
+  assert.equal(refused.players.find((u) => u.id === a).busy, false);
+  now += 4_000;
+  const third = await send();
+  now += 21_000;
+  await call(1, { type: "accept", id: third }, 400);
+  now += 9_000;
+  assert.equal((await call(0)).invite, null);
+  await call(1, { type: "accept", id: third }, 400);
+  const retry = await pair(1, 0);
+  assert.equal(retry.battle.turn, 1);
+});
+
+test("V2 · les duels V1 en cours continuent et les onglets V1 ne voient pas les nouveaux portraits", async () => {
+  fresh(0, 1, 11, 4);
+  const v2 = (i, cmd, code) => call(i, cmd, code, "first", true);
+  const { id, battle, players } = await pair(0, 1);
+  for (const u of battle.units) delete u.damage;
+  sql.prepare("UPDATE duels SET state=? WHERE id=?").run(JSON.stringify({ players, battle }), id);
+  const resumed = await v2(0);
+  assert.deepEqual(resumed.match.battle, battle);
+  const next = await v2(0, { type: "action", id, rev: 0, action: ai(battle) });
+  assert.equal(next.match.rev, 1);
+  assert.deepEqual((await call(1)).match.battle, next.match.battle);
+  const old = (await call(1)).id;
+  const newcomer = (await v2(2)).id;
+  assert.equal(
+    (await call(1)).players.some((p) => p.id === newcomer),
+    false,
+  );
+  assert.equal(
+    (await v2(2)).players.some((p) => p.id === old),
+    false,
+  );
+  assert.ok((await v2(3)).players.some((p) => p.id === old));
+  assert.ok((await v2(3)).players.some((p) => p.id === newcomer));
+  await call(1, { type: "leave", id });
+  await call(1, { type: "challenge", target: newcomer }, 400);
+  const duel = await v2(3, { type: "challenge", target: newcomer });
+  assert.equal(duel.invite.to.cls, 11);
+  assert.ok(!("v2" in duel.invite.to));
+});
+
+// Le vrai client TypeScript envoie ses requêtes au gestionnaire POST ci-dessus.
+// Chaque import possède sa propre mémoire. Seul sessionStorage survit au rechargement.
+const clientSource = stripTypeScriptTypes(readFileSync(join(root, "lib/online.ts"), "utf8"));
+globalThis.solvaneTestTabs = [];
+async function tab(type, storage = new Map()) {
+  const calls = [];
+  const index =
+    globalThis.solvaneTestTabs.push({
+      sessionStorage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+      },
+      performance: { getEntriesByType: () => [{ type }] },
+      fetch: async (url, opts) => {
+        assert.equal(url, "/api/game");
+        assert.equal(opts.headers["X-Solvane-Version"], "2");
+        calls.push(JSON.parse(opts.body).command.type);
+        return POST(new Request("https://example.org" + url, opts));
+      },
+    }) - 1;
+  const code =
+    "const {sessionStorage,performance,fetch}=globalThis.solvaneTestTabs[" + index + "];\n" + clientSource;
+  const { sync } = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+  return { storage, sync, calls };
+}
+
+test("V2 · deux onglets du même navigateur, rechargement, reprise, refus des tours périmés et forfait", async () => {
+  fresh(11, 12);
+  const a = await tab("navigate");
+  const playerA = await a.sync(heroes[0]);
+  const b = await tab("navigate", new Map(a.storage));
+  const playerB = await b.sync(heroes[1]);
+  assert.notEqual(playerA.id, playerB.id);
+  const { invite } = await a.sync(heroes[0], { type: "challenge", target: playerB.id });
+  assert.equal((await b.sync(heroes[1])).invite.id, invite.id);
+  const { match } = await b.sync(heroes[1], { type: "accept", id: invite.id });
+  const reloaded = await tab("reload", a.storage);
+  const resume = await reloaded.sync(heroes[0]);
+  assert.equal(resume.id, playerA.id);
+  assert.deepEqual(resume.match.battle, match.battle);
+  assert.equal(resume.match.side, 0);
+  assert.equal(resume.match.deadline, match.deadline);
+  const action = { type: "action", id: match.id, rev: 0, action: { type: "end" } };
+  const advanced = await reloaded.sync(heroes[0], action);
+  await assert.rejects(reloaded.sync(heroes[0], action), /déjà changé/);
+  const back = await tab("back_forward", b.storage);
+  assert.deepEqual((await back.sync(heroes[1])).match.battle, advanced.match.battle);
+  now = advanced.match.deadline;
+  const [timeoutA, timeoutB] = await Promise.all([reloaded.sync(heroes[0]), back.sync(heroes[1])]);
+  assert.equal(timeoutA.match.battle.winner, 0);
+  assert.equal(timeoutA.match.rev, 2);
+  assert.deepEqual(timeoutA.match.battle, timeoutB.match.battle);
+  assert.match(timeoutB.match.battle.log.at(-1), /épuisé/);
+  now += 180_001;
+  assert.equal((await reloaded.sync(heroes[0])).match, null);
+  const corrupt = await tab("reload", new Map([["solvane-tab", "ancienne-valeur-invalide"]]));
+  assert.notEqual((await corrupt.sync(heroes[0])).id, playerA.id);
+});
+
+test("V2 · deux lectures simultanées sont regroupées mais l’entrée en donjon est publiée à part", async () => {
+  fresh(12, 10);
+  const a = await tab("navigate");
+  const b = await tab("navigate");
+  const me = { ...heroes[0] };
+  const p = a.sync(me);
+  const duplicate = a.sync(me);
+  assert.equal(p, duplicate);
+  me.busy = true;
+  const off = a.sync(me);
+  assert.notEqual(p, off);
+  const [{ id }] = await Promise.all([p, off]);
+  assert.deepEqual(a.calls, ["poll", "poll"]);
+  assert.equal((await b.sync(heroes[1])).players.find((u) => u.id === id).busy, true);
+  await assert.rejects(b.sync(heroes[1], { type: "challenge", target: id }), /indisponible/);
+  await a.sync(heroes[0]);
+  assert.equal((await b.sync(heroes[1])).players.find((u) => u.id === id).busy, false);
+  assert.ok((await b.sync(heroes[1], { type: "challenge", target: id })).invite);
+});
+
+test("V2 · deux défis croisés et une annulation simultanée à l’acceptation ne réservent jamais deux combats", async () => {
+  fresh(11, 12);
+  const a = (await call(0)).id,
+    b = (await call(1)).id;
+  const requests = await Promise.allSettled([
+    call(0, { type: "challenge", target: b }),
+    call(1, { type: "challenge", target: a }),
+  ]);
+  assert.equal(requests.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(requests.find((r) => r.status === "rejected").reason.actual, 400);
+  const src = requests[0].status === "fulfilled" ? 0 : 1;
+  const dst = 1 - src;
+  const { id } = (await call(src)).invite;
+  assert.equal((await call(dst)).invite.id, id);
+  const replies = await Promise.allSettled([
+    call(dst, { type: "accept", id }),
+    call(src, { type: "decline", id }),
+  ]);
+  assert.equal(replies.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(replies.find((r) => r.status === "rejected").reason.actual, 400);
+  const one = await call(src);
+  const two = await call(dst);
+  assert.equal(one.invite, null);
+  assert.equal(two.invite, null);
+  if (replies[0].status === "fulfilled") {
+    assert.equal(one.match.id, id);
+    assert.deepEqual(one.match.battle, two.match.battle);
+  } else {
+    assert.equal(one.match, null);
+    assert.equal(two.match, null);
+  }
+  assert.ok(sql.prepare("SELECT COUNT(*) AS n FROM duels").get().n <= 1);
 });
